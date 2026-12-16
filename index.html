@@ -453,9 +453,9 @@ if('outputEncoding' in renderer)renderer.outputEncoding=THREE.sRGBEncoding;
 vp.appendChild(renderer.domElement);
 var orbit=new THREE.OrbitControls(camera,renderer.domElement);
 orbit.enableDamping=true; orbit.dampingFactor=0.08; orbit.maxPolarAngle=Math.PI/2-0.02; orbit.minDistance=2; orbit.maxDistance=130;
-// 同事手势：中键旋转、右键平移、左键留给框选
+// 手势：左键选中/直接拖动物件；中键旋转、右键平移；空格+左键临时旋转视角
 orbit.mouseButtons={LEFT:null,MIDDLE:THREE.MOUSE.ROTATE,RIGHT:THREE.MOUSE.PAN};
-var tc=new THREE.TransformControls(camera,renderer.domElement); tc.setSize(0.85); scene.add(tc);
+var tc=new THREE.TransformControls(camera,renderer.domElement); tc.setSize(1.05); scene.add(tc);
 tc.addEventListener('dragging-changed',function(e){
   orbit.enabled=!e.value;
   if(!e.value&&selected){
@@ -629,19 +629,46 @@ function removeObject(o){
   }else if(o.shape==='window'&&o.mount){
     var wl=objects.filter(function(w){return w.id===o.mount.wallId;})[0];if(wl)refreshWallHoles(wl);
   }
-  renderProp();renderObjList();updateStats();pushHistory();
+  refreshSelHighlight();renderProp();renderObjList();updateStats();pushHistory();
 }
-function clearSelection(){selection=[];selected=null;tc.detach();clearDim();renderProp();renderObjList();}
+/* ---------- 选中高亮（包围盒描边，排除标签避免框偏高） ---------- */
+var selHelpers=[];
+function clearSelHighlight(){selHelpers.forEach(function(h){scene.remove(h);if(h.geometry)h.geometry.dispose();if(h.material)h.material.dispose();});selHelpers=[];}
+function boxHelperFor(o,color){
+  var label=o.mesh.userData.label,parent=(label&&label.parent)?label.parent:null;
+  if(parent)parent.remove(label);                       // 排除 Sprite 标签，避免包围盒偏高
+  var h=new THREE.BoxHelper(o.mesh,color);
+  if(parent)parent.add(label);
+  h.material.depthTest=false;h.material.transparent=true;h.material.opacity=0.95;
+  h.userData.src=o;h.userData.label=label;
+  return h;
+}
+function refreshSelHighlight(){
+  clearSelHighlight();
+  selection.forEach(function(o){
+    var h=boxHelperFor(o,o===selected?0xff8a3d:0x5b9bd5);
+    scene.add(h);selHelpers.push(h);
+  });
+}
+function updateSelHighlight(){
+  selHelpers.forEach(function(h){
+    var label=h.userData.label,parent=(label&&label.parent)?label.parent:null;
+    if(parent)parent.remove(label);
+    h.update();
+    if(parent)parent.add(label);
+  });
+}
+function clearSelection(){selection=[];selected=null;tc.detach();clearDim();clearSelHighlight();renderProp();renderObjList();}
 function selectOne(o){
   if(!o){clearSelection();return;}
-  selection=[o];selected=o;tc.attach(o.mesh);drawDim(o);renderProp();renderObjList();
+  selection=[o];selected=o;tc.attach(o.mesh);drawDim(o);refreshSelHighlight();renderProp();renderObjList();
 }
 function selectMany(arr,additive){
   if(!additive){selection=arr.slice();}
   else{arr.forEach(function(o){if(selection.indexOf(o)<0)selection.push(o);});}
   if(selection.length===1){selected=selection[0];tc.attach(selected.mesh);drawDim(selected);}
   else{selected=null;tc.detach();clearDim();}
-  renderProp();renderObjList();
+  refreshSelHighlight();renderProp();renderObjList();
 }
 function syncFromMesh(){
   if(!selected)return;
@@ -683,35 +710,95 @@ function drawDim(o){
   dimTag('H '+(mx.y-mn.y).toFixed(2)+'m',new THREE.Vector3((mn.x+mx.x)/2,(mn.y+mx.y)/2,mx.z+0.05));
 }
 
-/* ============ 框选 / 点击选中 / 右键建组 ============ */
+/* ============ 直接拖动物件 / 框选 / 点击选中 / 右键建组 ============ */
 var ray=new THREE.Raycaster(),mouse=new THREE.Vector2(),selStart=null,rightStart=null;
 var selbox=$('#selbox');
+var objDrag=null,spaceDown=false;
+var dragPlane=new THREE.Plane(),dragAnchor=new THREE.Vector3(),dragHit=new THREE.Vector3(),dragDelta=new THREE.Vector3();
+function setMouseRay(e){var r=renderer.domElement.getBoundingClientRect();mouse.x=((e.clientX-r.left)/r.width)*2-1;mouse.y=-((e.clientY-r.top)/r.height)*2+1;ray.setFromCamera(mouse,camera);}
+function pickObject(e){
+  setMouseRay(e);
+  var hits=ray.intersectObjects(objects.map(function(o){return o.mesh;}),true);
+  if(!hits.length)return null;
+  var node=hits[0].object;while(node&&node.userData.id===undefined)node=node.parent;
+  return objects.filter(function(x){return x.id===(node?node.userData.id:null);})[0]||null;
+}
 renderer.domElement.addEventListener('pointerdown',function(e){
   if(e.button===2){rightStart={x:e.clientX,y:e.clientY};return;}
   if(e.button!==0)return;
-  if(measureMode||drawMode)return;
-  if(tc.axis||tc.dragging)return;
+  if(measureMode||drawMode||spaceDown||tc.axis||tc.dragging)return;
+  var o=pickObject(e);
+  if(o){
+    var additive=e.shiftKey||e.ctrlKey||e.metaKey;
+    if(additive){
+      var i=selection.indexOf(o);
+      if(i>=0)selection.splice(i,1);else selection.push(o);
+      if(selection.length===1){selected=selection[0];tc.attach(selected.mesh);drawDim(selected);}
+      else{selected=null;tc.detach();clearDim();}
+      refreshSelHighlight();renderProp();renderObjList();
+      return;
+    }
+    if(selection.indexOf(o)<0||selection.length===1)selectOne(o);
+    var y=o.mesh.position.y||0;
+    dragPlane.set(new THREE.Vector3(0,1,0),-y);
+    setMouseRay(e);if(!ray.ray.intersectPlane(dragPlane,dragAnchor))dragAnchor.set(0,y,0);
+    objDrag={sx:e.clientX,sy:e.clientY,main:o,anchor:dragAnchor.clone(),moved:false,
+      recs:selection.map(function(x){return{o:x,x:x.mesh.position.x,z:x.mesh.position.z};})};
+    renderer.domElement.style.cursor='grabbing';orbit.enabled=false;
+    return;
+  }
   selStart={x:e.clientX,y:e.clientY};
+  renderer.domElement.style.cursor='crosshair';
 });
 window.addEventListener('pointermove',function(e){
-  if(!selStart)return;
-  var r=renderer.domElement.getBoundingClientRect();
-  var x1=Math.min(selStart.x,e.clientX)-r.left,y1=Math.min(selStart.y,e.clientY)-r.top;
-  var w=Math.abs(e.clientX-selStart.x),h=Math.abs(e.clientY-selStart.y);
-  if(w<5&&h<5){selbox.style.display='none';return;}
-  selbox.style.cssText='display:block;left:'+x1+'px;top:'+y1+'px;width:'+w+'px;height:'+h+'px';
+  if(objDrag){
+    setMouseRay(e);
+    if(!ray.ray.intersectPlane(dragPlane,dragHit))return;
+    dragDelta.copy(dragHit).sub(objDrag.anchor);
+    if(Math.abs(e.clientX-objDrag.sx)+Math.abs(e.clientY-objDrag.sy)>5)objDrag.moved=true;
+    var mainRec=null;objDrag.recs.forEach(function(r){if(r.o===objDrag.main)mainRec=r;});
+    var dx=dragDelta.x,dz=dragDelta.z;
+    if(snapOn&&mainRec){var s=snapStep;dx=Math.round((mainRec.x+dx)/s)*s-mainRec.x;dz=Math.round((mainRec.z+dz)/s)*s-mainRec.z;}
+    objDrag.recs.forEach(function(r){
+      r.o.mesh.position.x=+(r.x+dx).toFixed(3);r.o.mesh.position.z=+(r.z+dz).toFixed(3);
+      r.o.x=+r.o.mesh.position.x.toFixed(2);r.o.z=+r.o.mesh.position.z.toFixed(2);
+      if(r.o.shape==='wall')onWallMoved(r.o);
+    });
+    updateSelHighlight();if(selected&&dimOn)drawDim(selected);
+    return;
+  }
+  if(selStart){
+    var r=renderer.domElement.getBoundingClientRect();
+    var x1=Math.min(selStart.x,e.clientX)-r.left,y1=Math.min(selStart.y,e.clientY)-r.top;
+    var w=Math.abs(e.clientX-selStart.x),h=Math.abs(e.clientY-selStart.y);
+    if(w<5&&h<5){selbox.style.display='none';return;}
+    selbox.style.cssText='display:block;left:'+x1+'px;top:'+y1+'px;width:'+w+'px;height:'+h+'px';
+    return;
+  }
+  if(spaceDown||measureMode||drawMode||tc.axis){renderer.domElement.style.cursor='';return;}
+  renderer.domElement.style.cursor=pickObject(e)?'grab':'';
 });
 window.addEventListener('pointerup',function(e){
   if(e.button===2){
     if(rightStart&&Math.abs(e.clientX-rightStart.x)+Math.abs(e.clientY-rightStart.y)<6&&selection.length>=2)showCtx(e);
     rightStart=null;return;
   }
+  if(objDrag){
+    var recs=objDrag.recs,moved=objDrag.moved;
+    objDrag=null;selStart=null;renderer.domElement.style.cursor='';orbit.enabled=true;
+    if(moved){
+      recs.forEach(function(r){if(r.o.shape==='window'&&r.o.mount)onWindowMoved(r.o);});
+      updateSelHighlight();if(selected&&dimOn)drawDim(selected);
+      pushHistory();tip('已移动 '+(recs.length>1?recs.length+' 个对象':'物件'));
+    }
+    return;
+  }
   if(!selStart)return;
-  selbox.style.display='none';
+  selbox.style.display='none';renderer.domElement.style.cursor='';
   var moved=Math.abs(e.clientX-selStart.x)+Math.abs(e.clientY-selStart.y)>6;
   var additive=e.shiftKey||e.ctrlKey||e.metaKey;
-  if(moved){boxSelect(selStart,{x:e.clientX,y:e.clientY},additive);}
-  else if(toolMode==='translate'||toolMode==='rotate'){clickSelect(e,additive);}
+  if(moved)boxSelect(selStart,{x:e.clientX,y:e.clientY},additive);
+  else if(!additive&&(toolMode==='translate'||toolMode==='rotate'))clearSelection();
   selStart=null;
 });
 function boxSelect(a,b,additive){
@@ -728,7 +815,7 @@ function boxSelect(a,b,additive){
   hits.forEach(function(o){if(selection.indexOf(o)<0)selection.push(o);});
   if(selection.length===1){selected=selection[0];tc.attach(selected.mesh);drawDim(selected);}
   else{selected=null;tc.detach();clearDim();}
-  renderProp();renderObjList();
+  refreshSelHighlight();renderProp();renderObjList();
   tip(selection.length+' 个对象已选中'+(selection.length>1?'（右键可建组）':''));
 }
 function clickSelect(e,additive){
@@ -1188,9 +1275,13 @@ document.addEventListener('keydown',function(e){
   var typing=(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT');
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();if(e.shiftKey)redo();else undo();return;}
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){e.preventDefault();redo();return;}
+  if(!typing&&e.code==='Space'){e.preventDefault();if(!spaceDown){spaceDown=true;orbit.mouseButtons.LEFT=THREE.MOUSE.ROTATE;renderer.domElement.style.cursor='';}return;}
   if(typing)return;
   if(e.key==='Delete'&&selection.length){selection.slice().forEach(removeObject);}
-  if(e.key==='Escape'){clearSelection();$('#ctxmenu').style.display='none';$('#modal').style.display='none';$('#cmodal').style.display='none';}
+  if(e.key==='Escape'){if(objDrag){objDrag=null;orbit.enabled=true;renderer.domElement.style.cursor='';}clearSelection();$('#ctxmenu').style.display='none';$('#modal').style.display='none';$('#cmodal').style.display='none';}
+});
+document.addEventListener('keyup',function(e){
+  if(e.code==='Space'&&spaceDown){spaceDown=false;orbit.mouseButtons.LEFT=null;renderer.domElement.style.cursor='';}
 });
 
 /* ============ 循环 / 启动 ============ */
