@@ -157,7 +157,7 @@ header .topbtn.pri{ background:#3d6b8c; border-color:#5080a3; }
 .ctxmenu div:hover{ background:#eef3f7; }
 .tipbar{ position:absolute; left:50%; top:14px; transform:translateX(-50%); background:#27384ae6; color:#fff; padding:8px 15px; border-radius:7px; font-size:12px; display:none; z-index:10; box-shadow:0 4px 14px #0003; }
 .measure-tag{ position:absolute; background:var(--accent); color:#fff; padding:3px 7px; border-radius:4px; font-size:11px; font-weight:600; pointer-events:none; transform:translate(-50%,-120%); }
-.dim-tag{ position:absolute; background:#31607f; color:#fff; padding:2px 6px; border-radius:4px; font-size:10.5px; font-weight:600; pointer-events:none; transform:translate(-50%,-50%); white-space:nowrap; }
+.dim-tag{ position:absolute; background:#31607fdd; color:#fff; padding:1px 4px; border-radius:3px; font-size:9px; font-weight:600; pointer-events:none; transform:translate(-50%,-50%); white-space:nowrap; }
 .toast{ position:fixed; right:18px; bottom:100px; background:#27384a; color:#fff; padding:11px 17px; border-radius:8px; font-size:12.5px; z-index:30; display:none; box-shadow:0 6px 18px #0004; }
 
 /* 弹窗 */
@@ -252,6 +252,7 @@ header .topbtn.pri{ background:#3d6b8c; border-color:#5080a3; }
       <select id="snapStep" title="吸附间距"><option value="0.1">0.1 m</option><option value="0.25">0.25 m</option><option value="0.5" selected>0.5 m</option><option value="1">1 m</option></select>
       <div class="sep"></div>
       <button id="btnDim" class="on" title="尺寸标注">⇔ 标注</button>
+      <button id="btnLabel" class="on" title="显示/隐藏物件名称与标注">🏷 标识</button>
       <button id="btnShadow" class="on" title="阴影">☀ 阴影</button>
       <div class="sep"></div>
       <button id="btnLib" title="物件库/场景对象">▤ 对象</button>
@@ -260,7 +261,7 @@ header .topbtn.pri{ background:#3d6b8c; border-color:#5080a3; }
       <button id="btnGrid" title="网格" class="on">▦ 网格</button>
     </div>
 
-    <div class="hint" id="hint">左键框选 / 中键旋转 / 右键平移 · 滚轮缩放 · Shift/Ctrl 追加多选 · 框选多个后右键建组</div>
+    <div class="hint" id="hint">左键点选 · <b>按住物件拖动即可移动</b> · 空白处拖动框选 · 中键旋转 · 右键平移 · 空格+左键旋转 · 滚轮缩放 · Shift 追加多选</div>
     <div class="compass" id="compass"><div class="ring"></div><span class="tick n">N</span><span class="tick s">S</span><span class="tick e">E</span><span class="tick w">W</span><div class="needle" id="needle"></div></div>
     <div class="selbox" id="selbox"></div>
     <div class="tipbar" id="tipbar"></div>
@@ -511,13 +512,19 @@ $('#btnRedo').onclick=function(){redo();};
 var _histTimer=null;
 function pushHistorySoon(){clearTimeout(_histTimer);_histTimer=setTimeout(function(){pushHistory();},450);}
 
+var labelVisible=true;
 function makeLabel(name,color){
-  var c=document.createElement('canvas');c.width=256;c.height=64;var x=c.getContext('2d');
-  x.fillStyle='rgba(43,58,74,0.88)';roundRect(x,0,0,256,64,12);x.fill();
-  x.fillStyle=color||'#d98b5f';x.fillRect(0,0,10,64);
-  x.fillStyle='#fff';x.font='bold 26px "Microsoft YaHei",sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(name.slice(0,9),133,34);
+  var c=document.createElement('canvas');c.width=180;c.height=44;var x=c.getContext('2d');
+  x.fillStyle='rgba(43,58,74,0.82)';roundRect(x,0,0,180,44,9);x.fill();
+  x.fillStyle=color||'#d98b5f';x.fillRect(0,0,7,44);
+  x.fillStyle='#fff';x.font='bold 20px "Microsoft YaHei",sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(name.slice(0,7),95,23);
   var tex=new THREE.CanvasTexture(c);tex.minFilter=THREE.LinearFilter;
-  var sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,depthTest:false,transparent:true}));sp.scale.set(2.6,0.65,1);return sp;
+  var sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,depthTest:false,transparent:true}));sp.scale.set(1.5,0.37,1);sp.visible=labelVisible;return sp;
+}
+function setLabelsVisible(v){
+  labelVisible=v;
+  objects.forEach(function(o){if(o.mesh.userData.label)o.mesh.userData.label.visible=v;});
+  if(!v){clearDim();}else if(selected){drawDim(selected);}
 }
 function roundRect(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
 
@@ -531,7 +538,7 @@ function addObject(cfg){
   mesh.position.set(cfg.x||0,cfg.mount? (cfg.mount.sill||0):0,cfg.z||0);
   mesh.rotation.y=cfg.ry||0;mesh.userData.id=cfg.id;
   mesh.traverse(function(n){if(n.isMesh){n.castShadow=true;n.receiveShadow=true;}});
-  var label=makeLabel(cfg.name,cfg.color);label.position.set(0,h+0.55,0);mesh.add(label);mesh.userData.label=label;
+  var label=makeLabel(cfg.name,cfg.color);label.position.set(0,h+0.28,0);mesh.add(label);mesh.userData.label=label;
   scene.add(mesh);
   var o={id:cfg.id,name:cfg.name,type:cfg.type||'shape',shape:shape,g:cfg.g||'work',w:w,d:d,h:h,color:cfg.color||'#6f8fb0',x:mesh.position.x,z:mesh.position.z,ry:cfg.ry||0,mesh:mesh};
   if(cfg.mount){o.mount=cfg.mount;}
@@ -545,7 +552,7 @@ function rebuildMesh(o){
   var old=o.mesh;scene.remove(old);if(selected===o)tc.detach();
   var mesh=o.shape==='wall'?buildWallMesh(o):buildShape(o.shape,o.w,o.d,o.h,o.color);
   mesh.position.set(o.x,(o.mount?o.mount.sill:0)||0,o.z);mesh.rotation.y=o.ry;mesh.userData.id=o.id;
-  var label=makeLabel(o.name,o.color);label.position.set(0,o.h+0.55,0);mesh.add(label);mesh.userData.label=label;
+  var label=makeLabel(o.name,o.color);label.position.set(0,o.h+0.28,0);mesh.add(label);mesh.userData.label=label;
   scene.add(mesh);o.mesh=mesh;if(selected===o)selectOne(o);renderObjList();
 }
 // 重建所有墙（窗洞变化时调用）
@@ -700,7 +707,7 @@ function clearDim(){while(dimGroup.children.length){var c=dimGroup.children[0];d
 function projectToScreen(v3){var v=v3.clone().project(camera),r=renderer.domElement.getBoundingClientRect();return{x:(v.x+1)/2*r.width,y:(-v.y+1)/2*r.height,vis:v.z<1};}
 function dimTag(text,world){var t=document.createElement('div');t.className='dim-tag';t.textContent=text;var p=projectToScreen(world);t.style.left=p.x+'px';t.style.top=p.y+'px';vp.appendChild(t);dimGroup.userData.tags.push(t);}
 function drawDim(o){
-  clearDim();if(!dimOn||!o)return;
+  clearDim();if(!dimOn||!labelVisible||!o)return;
   var bb=new THREE.Box3().setFromObject(o.mesh);if(bb.isEmpty())return;
   var mn=bb.min,mx=bb.max,y=0.06;
   var a=new THREE.Vector3(mn.x,y,mn.z),b=new THREE.Vector3(mx,y,mn.z),c=new THREE.Vector3(mx,y,mx.z),d=new THREE.Vector3(mn.x,y,mx.z);
@@ -1122,6 +1129,7 @@ $('#btnDraw').onclick=function(){setTool('draw');};
 $('#btnSnap').onclick=function(){snapOn=!snapOn;this.classList.toggle('on',snapOn);tip(snapOn?'网格吸附：开（'+snapStep+'m）':'网格吸附：关');};
 $('#snapStep').onchange=function(){snapStep=parseFloat(this.value)||0.5;tip('吸附间距：'+snapStep+' m');};
 $('#btnDim').onclick=function(){dimOn=!dimOn;this.classList.toggle('on',dimOn);drawDim(selected);};
+$('#btnLabel').onclick=function(){var on=!labelVisible;setLabelsVisible(on);this.classList.toggle('on',on);tip(on?'标识：显示':'标识：已隐藏（名称+标注）');};
 $('#btnShadow').onclick=function(){
   shadowOn=!shadowOn;this.classList.toggle('on',shadowOn);renderer.shadowMap.enabled=shadowOn;
   scene.traverse(function(n){if(n.isMesh&&n.material){var m=Array.isArray(n.material)?n.material:[n.material];m.forEach(function(x){x.needsUpdate=true;});}});
