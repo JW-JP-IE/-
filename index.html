@@ -317,7 +317,9 @@ header .ico{ font-size:13px; }
         <div class="gen-card">
           <div class="ghead" style="background:linear-gradient(135deg,#3a5566,#51707f)"><div class="gi">⌗</div><div><h3>模型导入</h3><p>CAD 底图 / GLB 设备模型</p></div></div>
           <div class="gbody">
-            <div class="gen-mini" style="border-top:none;margin-top:0;padding-top:2px">导入 GLB / OBJ / STL 设备模型，或 DXF 平面图作底图。<br>用顶部 <b>导入模型</b>、<b>导入CAD</b> 按钮操作。</div>
+            <div class="gen-mini" style="border-top:none;margin-top:0;padding-top:2px">导入 GLB / OBJ / STL 设备模型，或 DXF 平面图作底图。选择文件后自动解析生成，无需再点“生成”。</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:9px"><button class="gen-go" id="cardImportModel" style="margin:0">⬆ 选择模型</button><button class="gen-go" id="cardImportDxf" style="margin:0;background:linear-gradient(135deg,#5a6f52,#728a63)">⬒ 选择CAD</button></div>
+            <div id="dropImport" style="margin-top:8px;padding:10px 8px;border:1px dashed #b9c8d4;border-radius:7px;text-align:center;font-size:11px;color:#7b8b99;background:#f7fafc;transition:.15s">也可把文件拖到这里<br><span style="font-size:10px;color:#9aa7b3">GLB / OBJ / STL / DXF</span></div>
           </div>
         </div>
       </div>
@@ -1665,8 +1667,10 @@ function convertCadHint(fmt){
   return null;
 }
 $('#btnImportModel').onclick=function(){$('#modelIn').value='';$('#modelIn').click();};
-$('#modelIn').onchange=function(){
-  var f=this.files[0];if(!f)return;
+$('#cardImportModel').onclick=function(){$('#btnImportModel').click();};
+$('#cardImportDxf').onclick=function(){$('#btnImportDxf').click();};
+function importModelFile(f){
+  if(!f)return;
   var fmt=f.name.split('.').pop().toLowerCase();
   var hint=convertCadHint(fmt);
   if(hint){toast(hint,5000);return;}
@@ -1674,15 +1678,16 @@ $('#modelIn').onchange=function(){
   var name=f.name.replace(/\.[^.]+$/,''),rd=new FileReader();
   rd.onload=function(){tip('正在解析模型…',5000);importModelFromData(rd.result,fmt,name,0,0,0,function(){toast('模型已导入：'+name);});};
   rd.readAsDataURL(f);
-};
+}
+$('#modelIn').onchange=function(){importModelFile(this.files[0]);};
 function rebuildModel(o){importModelFromData(o.modelData,o.modelFmt,o.name,o.x,o.z,o.ry,function(no){var i=objects.indexOf(o);if(i>=0)objects.splice(i,1);scene.remove(o.mesh);tc.detach();renderObjList();selectOne(no);});}
 
 /* ============ 导入 CAD 底图 DXF（字段兼容新旧版） ============ */
 function clearDxf(){while(cadGroup.children.length){var c=cadGroup.children[0];cadGroup.remove(c);if(c.geometry)c.geometry.dispose();if(c.material){if(c.material.map)c.material.map.dispose();c.material.dispose();}}(cadGroup.userData.tags||[]).forEach(function(t){t.remove();});cadGroup.userData.tags=[];}
 $('#btnClrDxf').onclick=function(){clearDxf();toast('底图已清除');};
 $('#btnImportDxf').onclick=function(){$('#dxfIn').value='';$('#dxfIn').click();};
-$('#dxfIn').onchange=function(){
-  var f=this.files[0];if(!f)return;
+function importDxfFile(f){
+  if(!f)return;
   var fmt=f.name.split('.').pop().toLowerCase();
   if(fmt==='dwg'){toast('DWG 无法直接读取。请在 CAD 里另存为 DXF（推荐 R12/R2000），再导入。',5000);return;}
   if(fmt!=='dxf'){toast('无法识别「.'+fmt+'」：底图请用 DXF 格式',4500);return;}
@@ -1697,7 +1702,14 @@ $('#dxfIn').onchange=function(){
     catch(e){toast('DXF 解析失败：'+e.message,5000);}
   };
   rd.readAsText(f);
-};
+}
+$('#dxfIn').onchange=function(){importDxfFile(this.files[0]);};
+(function bindDropImport(){
+  var drop=$('#dropImport');if(!drop)return;
+  ['dragenter','dragover'].forEach(function(t){drop.addEventListener(t,function(e){e.preventDefault();e.stopPropagation();drop.style.borderColor='#31607f';drop.style.background='#edf5fa';drop.textContent='松开鼠标导入文件';});});
+  ['dragleave','drop'].forEach(function(t){drop.addEventListener(t,function(e){e.preventDefault();e.stopPropagation();drop.style.borderColor='#b9c8d4';drop.style.background='#f7fafc';drop.innerHTML='也可把文件拖到这里<br><span style="font-size:10px;color:#9aa7b3">GLB / OBJ / STL / DXF</span>';});});
+  drop.addEventListener('drop',function(e){var f=e.dataTransfer.files[0];if(!f)return;var fmt=f.name.split('.').pop().toLowerCase();if(fmt==='dxf')importDxfFile(f);else importModelFile(f);});
+})();
 function importDxf(text){
   var parser=new DxfParser(),dxf=parser.parse(text),ents=(dxf&&dxf.entities)||[];
   if(!ents.length)throw new Error('文件中没有图形实体');
