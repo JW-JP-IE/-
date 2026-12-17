@@ -101,6 +101,11 @@ header .topbtn.pri{ background:#3d6b8c; border-color:#5080a3; }
 .card .cs{ font-size:9px; color:#a2aebb; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
 .card .rm{ position:absolute; top:2px; right:3px; color:#c9b2ae; font-size:12px; display:none; }
 .card.custom:hover .rm,.card.custom:hover .ren{ display:block; }
+.card.addmodel{ border-style:dashed; border-color:#c9d8e3; background:linear-gradient(180deg,#fbfdff,#f3f8fb); color:#7890a2; justify-content:center; min-height:64px; font:inherit; }
+.card.addmodel .ci{ width:30px; height:30px; border:1px dashed #b7cbd9; border-radius:50%; color:#5f8aa6; font-size:20px; line-height:26px; background:#fff; }
+.card.addmodel .cn{ color:#5f7b8f; }
+.card.addmodel:hover{ border-color:#7fa7bf; background:#edf6fb; box-shadow:0 3px 10px #1b27331a; }
+.card.addmodel:focus-visible{ outline:2px solid #7fa7bf; outline-offset:2px; }
 .card .ren{ position:absolute; top:2px; right:19px; color:#7893a8; font-size:11px; display:none; padding:0 2px; }
 .libmanage{ display:flex; gap:5px; padding:8px 8px 4px; }
 .libmanage button{ flex:1; border:1px solid #d7e1e9; background:#f7fafc; color:#4a6478; border-radius:6px; padding:6px 3px; font-size:10.5px; cursor:pointer; white-space:nowrap; }
@@ -1288,7 +1293,7 @@ function renderLib(){
     var body=document.createElement('div');body.className='cat-body';
     var grid=document.createElement('div');grid.className='cardgrid';
     list.forEach(function(it){grid.appendChild(libCard(it,custom.indexOf(it)>=0));});
-    if(!list.length&&!q){var add=document.createElement('div');add.className='card';add.style.cssText='border-style:dashed;color:#8a9aa8;justify-content:center;min-height:64px';add.innerHTML='<div style="font-size:20px">＋</div><div class="cn">添加模型</div>';add.onclick=function(){openCustom(gr.g);};grid.appendChild(add);}
+    if(!q){var add=document.createElement('button');add.type='button';add.className='card addmodel';add.title='在「'+esc(groupName(gr.g))+'」中新增模型';add.innerHTML='<div class="ci">＋</div><div class="cn">新增模型</div><div class="cs">自定义外形与尺寸</div>';add.onclick=function(){openCustom(gr.g);};grid.appendChild(add);}
     body.appendChild(grid);cat.appendChild(body);box.appendChild(cat);
   });
   if(!total&&q)box.innerHTML='<div style="padding:24px 12px;text-align:center;color:#aab5c0;font-size:11.5px">没有匹配的物件</div>';
