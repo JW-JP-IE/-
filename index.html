@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<title>厂区三维总图 · 布局工具</title>
+<title>三维模拟布局图 · 布局工具</title>
 <style>
 :root{ --ink:#243140; --sub:#8392a2; --line:#dfe6ed; --brand:#31607f; --accent:#e0915b; --dark:#27384a; }
 *{ box-sizing:border-box; margin:0; padding:0; }
@@ -239,7 +239,7 @@ header .ico{ font-size:13px; }
 <div id="app">
   <header>
     <div class="brand"><span class="mark"><i></i><i></i><i></i><i></i></span><span class="btxt">FACTORY LAYOUT<span class="sub">3D PLANNING STUDIO</span></span></div>
-    <div class="projchip"><span class="savedot"></span>项目：厂区三维总图</div>
+    <div class="projchip"><span class="savedot"></span>项目：三维模拟布局图</div>
     <div class="grow"></div>
     <button class="topbtn" id="btnImportModel">⬆ 导入模型</button>
     <button class="topbtn" id="btnImportDxf">⬒ 导入CAD</button>
@@ -351,7 +351,7 @@ header .ico{ font-size:13px; }
         <div class="rhead"><div class="eyebrow">EQUIPMENT SCHEDULE</div><h2>面积与设备清单</h2></div>
         <div id="listBody"></div>
       </div>
-      <div class="rfoot" id="rFoot">厂区三维总图 · 单位 m</div>
+      <div class="rfoot" id="rFoot">三维模拟布局图 · 单位 m</div>
       <div class="foldbtn" id="rFoldBtn">收起面板 ›</div>
     </div>
     <div class="rpanel-reopen" id="rReopen" title="展开面板">‹</div>
@@ -1647,7 +1647,7 @@ function importDxf(text){
 }
 
 /* ============ 保存 / 打开 ============ */
-function serialize(){return JSON.stringify({v:4,name:'厂区三维总图',objects:objects.map(function(o){
+function serialize(){return JSON.stringify({v:4,name:'三维模拟布局图',objects:objects.map(function(o){
   var c={id:o.id,name:o.name,type:o.type,shape:o.shape,g:o.g,w:o.w,d:o.d,h:o.h,color:o.color,x:o.x,y:(o.mesh&&o.mesh.position.y)||0,z:o.z,ry:o.ry,opacity:o.opacity,locked:o.locked};
   if(o.visible===false)c.visible=false;
   if(o.showName===false)c.showName=false;
