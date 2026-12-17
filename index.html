@@ -171,13 +171,75 @@ header .topbtn.pri{ background:#3d6b8c; border-color:#5080a3; }
 .modal .foot{ display:flex; justify-content:flex-end; gap:8px; margin-top:12px; }
 .modal button{ border:1px solid #d5dde4; background:#f7f9fa; border-radius:6px; padding:7px 14px; cursor:pointer; font-size:12.5px; }
 .modal button.pri{ background:var(--accent); color:#fff; border-color:var(--accent); }
+
+/* ===== v10 · PACK 风格增强 ===== */
+header .brand .sub{ font-size:8px; letter-spacing:1.3px; color:#9db0c2; font-weight:700; line-height:1; }
+header .brand .btxt{ display:flex; flex-direction:column; gap:2px; }
+header .projchip{ font-size:11px; color:#c6d4e0; background:#ffffff0e; border:1px solid #ffffff16; border-radius:5px; padding:4px 9px; display:inline-flex; align-items:center; gap:6px; }
+header .savedot{ width:6px; height:6px; border-radius:50%; background:#6fc0a3; display:inline-block; box-shadow:0 0 0 3px #6fc0a322; }
+header .ico{ font-size:13px; }
+/* 规划工具 tab（左侧第三页） */
+.gen-card{ margin:9px 8px 12px; border:1px solid #dbe3ea; border-radius:10px; overflow:hidden; background:#fff; box-shadow:0 2px 9px #1b27330d; }
+.gen-card .ghead{ padding:11px 12px; background:linear-gradient(135deg,#334c62,#416480); color:#fff; display:flex; align-items:center; gap:9px; }
+.gen-card .ghead .gi{ width:34px; height:34px; border-radius:8px; background:#ffffff1f; display:flex; align-items:center; justify-content:center; font-size:18px; }
+.gen-card .ghead h3{ font-size:13px; font-weight:700; }
+.gen-card .ghead p{ font-size:9.5px; color:#cfe0ee; margin-top:3px; line-height:1.4; }
+.gen-card .gbody{ padding:10px 11px 12px; }
+.gen-grid{ display:grid; grid-template-columns:1fr 1fr; gap:8px 8px; }
+.gen-grid label{ display:block; font-size:10px; color:#8a96a2; margin-bottom:3px; display:flex; justify-content:space-between; }
+.gen-grid label em{ font-style:normal; color:#b3bdc7; font-size:9px; }
+.gen-grid input{ width:100%; border:1px solid #dce3ea; border-radius:6px; padding:6px 7px; font-size:12px; color:#334454; background:#fbfcfd; }
+.gen-grid input:focus{ outline:none; border-color:#7fa5c4; box-shadow:0 0 0 3px #7fa5c422; background:#fff; }
+.gen-opts{ display:flex; gap:14px; flex-wrap:wrap; padding:2px 1px 9px; font-size:10.5px; color:#6b7a89; }
+.gen-opts label{ display:flex; align-items:center; gap:4px; cursor:pointer; }
+.gen-summary{ font-size:10px; color:#6b7a89; background:#f4f8fb; border:1px dashed #cddbe7; border-radius:6px; padding:7px 9px; margin-bottom:9px; line-height:1.6; }
+.gen-summary b{ color:#334c62; }
+.gen-go{ width:100%; border:none; border-radius:8px; padding:10px; font-size:12.5px; font-weight:700; color:#fff; cursor:pointer; background:linear-gradient(135deg,#e0915b,#d97f47); box-shadow:0 4px 12px #d97f4740; display:flex; align-items:center; justify-content:center; gap:7px; }
+.gen-go:hover{ filter:brightness(1.05); }
+.gen-go:active{ transform:translateY(1px); }
+.gen-mini{ font-size:10px; color:#8592a0; padding:10px 4px 2px; border-top:1px solid #eef1f4; margin-top:11px; line-height:1.7; }
+.gen-mini b{ color:#5a6b7a; }
+/* 属性面板：分区卡片 + 对象头部 + 操作按钮 */
+.rpanel{ width:272px; }
+.rpanel .eyebrow{ font-size:8.5px; letter-spacing:1.3px; color:#aeb9c4; font-weight:700; }
+.objhero{ display:flex; align-items:center; gap:10px; padding:12px 14px 10px; border-bottom:1px solid #eef1f4; }
+.objhero .badge{ width:38px; height:38px; border-radius:9px; display:flex; align-items:center; justify-content:center; color:#fff; font-size:12px; font-weight:800; flex:none; box-shadow:0 3px 8px #1b273326; }
+.objhero .meta{ flex:1; min-width:0; }
+.objhero .meta h2{ font-size:14px; font-weight:700; color:#26384a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.objhero .meta p{ font-size:10px; color:#98a3af; margin-top:2px; }
+.objhero .rf{ width:28px; height:28px; border-radius:7px; border:1px solid #dfe6ed; background:#f8fafc; cursor:pointer; color:#8592a0; font-size:14px; }
+.actrow{ display:grid; grid-template-columns:repeat(4,1fr); gap:5px; padding:10px 12px; border-bottom:1px solid #eef1f4; }
+.actrow button{ border:1px solid #dfe6ed; background:#f8fafc; border-radius:7px; padding:7px 2px; font-size:10px; color:#5d6b7a; cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:2px; }
+.actrow button:hover{ background:#eef4f9; border-color:#bcd0e0; }
+.actrow button .ai{ font-size:14px; line-height:1; }
+.actrow button.del:hover{ background:#fdf0ee; border-color:#eccbc5; color:#b4665a; }
+.psec{ border-bottom:1px solid #eef1f4; }
+.psec .sh{ display:flex; align-items:center; justify-content:space-between; padding:9px 14px 4px; font-size:10px; font-weight:700; color:#8795a3; letter-spacing:.3px; }
+.psec .sh .u{ font-weight:500; color:#b3bdc7; font-size:9px; }
+.psec .sc{ padding:2px 14px 10px; }
+.psec .grid2 input,.psec .grid3 input,.psec .sc>input[type=text],.psec .sc>input[type=number],.psec .sc>select{ width:100%; border:1px solid #dce3ea; border-radius:6px; padding:6px 8px; font-size:12px; color:#334454; background:#fff; }
+.psec input:focus,.psec select:focus{ outline:none; border-color:#7fa5c4; box-shadow:0 0 0 3px #7fa5c422; }
+.quickrow{ display:flex; gap:4px; flex-wrap:wrap; padding:6px 14px 10px; }
+.quickrow button{ border:1px solid #d7e1ea; background:#f4f8fb; border-radius:5px; padding:5px 7px; font-size:10px; color:#4a6072; cursor:pointer; }
+.quickrow button:hover{ background:#e5eff7; border-color:#a8c3d8; }
+.swatches i{ width:19px; height:19px; }
+.meta-fld{ display:flex; align-items:center; gap:8px; padding:5px 14px; }
+.meta-fld label{ width:64px; flex:none; font-size:10.5px; color:#8a96a2; }
+.meta-fld input,.meta-fld select{ flex:1; min-width:0; border:1px solid #dce3ea; border-radius:6px; padding:5px 7px; font-size:11.5px; color:#334454; }
+.meta-fld textarea{ flex:1; border:1px solid #dce3ea; border-radius:6px; padding:5px 7px; font-size:11.5px; min-height:38px; resize:vertical; font-family:inherit; }
+/* 场景树类型标签 */
+.tt{ font-size:8px; font-weight:800; color:#fff; border-radius:3px; padding:1px 4px; flex:none; letter-spacing:.3px; }
+.obj-item .dsz{ font-size:9px; color:#b0bac5; flex:none; }
+.obj-item . Lock{ opacity:.55; }
+/* 统计卡强调 */
+.statcard b{ font-size:20px; }
 </style>
 </head>
 <body>
 <div id="app">
   <header>
-    <div class="brand"><span class="mark"><i></i><i></i><i></i><i></i></span>LAYOUT / 3D</div>
-    <div class="title">厂区三维总图</div>
+    <div class="brand"><span class="mark"><i></i><i></i><i></i><i></i></span><span class="btxt">FACTORY LAYOUT<span class="sub">3D PLANNING STUDIO</span></span></div>
+    <div class="projchip"><span class="savedot"></span>项目：厂区三维总图</div>
     <div class="grow"></div>
     <button class="topbtn" id="btnImportModel">⬆ 导入模型</button>
     <button class="topbtn" id="btnImportDxf">⬒ 导入CAD</button>
@@ -193,7 +255,39 @@ header .topbtn.pri{ background:#3d6b8c; border-color:#5080a3; }
     <div class="side" id="side">
       <div class="ptabs">
         <span class="ptab on" data-t="lib">构件库</span>
+        <span class="ptab" data-t="plan">规划工具</span>
         <span class="ptab" data-t="obj">场景对象</span>
+      </div>
+      <div class="pbody" id="pPlan" style="display:none">
+        <div class="gen-card">
+          <div class="ghead"><div class="gi">▦</div><div><h3>参数化钢结构</h3><p>按尺寸一键生成厂房钢构骨架，可反复重建</p></div></div>
+          <div class="gbody">
+            <div class="gen-grid">
+              <div><label>厂房长度 X <em>mm</em></label><input type="number" id="gL" value="54000" step="1000"></div>
+              <div><label>厂房宽度 Z <em>mm</em></label><input type="number" id="gW" value="30000" step="1000"></div>
+              <div><label>檐口高度 <em>mm</em></label><input type="number" id="gH" value="8000" step="500"></div>
+              <div><label>柱距 X <em>mm</em></label><input type="number" id="gBX" value="6000" step="500"></div>
+              <div><label>跨度 Z <em>mm</em></label><input type="number" id="gBZ" value="7500" step="500"></div>
+              <div><label>梁高 <em>mm</em></label><input type="number" id="gBeam" value="600" step="100"></div>
+              <div><label>柱截面高 <em>mm</em></label><input type="number" id="gColH" value="400" step="50"></div>
+              <div><label>柱梁宽 <em>mm</em></label><input type="number" id="gColW" value="400" step="50"></div>
+            </div>
+            <div class="gen-opts">
+              <label><input type="checkbox" id="gRoof"> 生成屋顶</label>
+              <label><input type="checkbox" id="gFloor"> 生成地坪</label>
+              <label><input type="checkbox" id="gPurlin" checked> 生成檩条</label>
+            </div>
+            <div class="gen-summary" id="gSummary">柱网 <b>—</b> · 钢材 <b>—</b> · 屋梁 <b>—</b></div>
+            <button class="gen-go" id="gBuild">▦ 生成 / 重建钢结构</button>
+            <div class="gen-mini">替换上一次生成的钢结构（以 <b>[钢结构]</b> 命名的对象），不影响其它设备与构件。单位 mm，内部按 1:1000 转为米。也可从顶栏导入 GLB / CAD 模型。</div>
+          </div>
+        </div>
+        <div class="gen-card">
+          <div class="ghead" style="background:linear-gradient(135deg,#3a5566,#51707f)"><div class="gi">⌗</div><div><h3>模型导入</h3><p>CAD 底图 / GLB 设备模型</p></div></div>
+          <div class="gbody">
+            <div class="gen-mini" style="border-top:none;margin-top:0;padding-top:2px">导入 GLB / OBJ / STL 设备模型，或 DXF 平面图作底图。<br>用顶部 <b>导入模型</b>、<b>导入CAD</b> 按钮操作。</div>
+          </div>
+        </div>
       </div>
       <div class="pbody" id="pLib">
         <div class="libhead">
@@ -524,7 +618,7 @@ function makeLabel(name,color){
 }
 function setLabelsVisible(v){
   labelVisible=v;
-  objects.forEach(function(o){if(o.mesh.userData.label)o.mesh.userData.label.visible=v;});
+  objects.forEach(function(o){if(o.mesh.userData.label)o.mesh.userData.label.visible=v&&(o.showName!==false);});
   if(!v){clearDim();}else if(selected){drawDim(selected);}
 }
 function roundRect(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
@@ -553,13 +647,98 @@ function rebuildMesh(o){
   var old=o.mesh;scene.remove(old);if(selected===o)tc.detach();
   var mesh=o.shape==='wall'?buildWallMesh(o):buildShape(o.shape,o.w,o.d,o.h,o.color);
   mesh.position.set(o.x,(o.mount?o.mount.sill:0)||0,o.z);mesh.rotation.y=o.ry;mesh.userData.id=o.id;
-  var label=makeLabel(o.name,o.color);label.position.set(0,o.h+0.28,0);mesh.add(label);mesh.userData.label=label;
+  var label=makeLabel(o.name,o.color);label.position.set(0,o.h+0.28,0);label.visible=(o.showName!==false)&&labelVisible;mesh.add(label);mesh.userData.label=label;
+  mesh.visible=(o.visible!==false);
   scene.add(mesh);o.mesh=mesh;if(selected===o)selectOne(o);renderObjList();
 }
 // 重建所有墙（窗洞变化时调用）
 function refreshAllWalls(){objects.forEach(function(o){if(o.shape==='wall')rebuildMesh(o);});}
 // 重建某面墙及其洞口
 function refreshWallHoles(wall){if(wall&&wall.shape==='wall')rebuildMesh(wall);}
+
+/* ============ v10 参数化钢结构生成器 ============ */
+function genParams(){
+  var g=function(id){return parseFloat(($('#'+id).value)||0)||0;};
+  var mm=1000;
+  return {
+    L:g('gL')/mm, W:g('gW')/mm, H:g('gH')/mm,
+    bx:g('gBX')/mm, bz:g('gBZ')/mm, beam:g('gBeam')/mm,
+    ch:g('gColH')/mm, cw:g('gColW')/mm,
+    roof:$('#gRoof').checked, floor:$('#gFloor').checked, purlin:$('#gPurlin').checked
+  };
+}
+function updateGenSummary(){
+  if(!$('#gL'))return;
+  var p=genParams();
+  if(p.L<=0||p.W<=0)return;
+  var nx=Math.max(1,Math.round(p.L/p.bx)),nz=Math.max(1,Math.round(p.W/p.bz));
+  var cols=(nx+1)*(nz+1), beams=nz*(nx+1)+nx*(nz+1);
+  $('#gSummary').innerHTML='柱网 <b>'+nx+' × '+nz+'</b> · 钢材 <b>'+cols+'</b> · 屋梁 <b>'+beams+'</b>'+(p.purlin?' · 含檩条':'');
+}
+['gL','gW','gH','gBX','gBZ','gBeam','gColH','gColW'].forEach(function(id){var el=$('#'+id);if(el)el.addEventListener('input',updateGenSummary);});
+['gRoof','gFloor','gPurlin'].forEach(function(id){var el=$('#'+id);if(el)el.addEventListener('change',updateGenSummary);});
+function removeSteelFrame(){
+  var old=objects.filter(function(o){return o.name&&o.name.indexOf('[钢结构]')===0;});
+  old.forEach(function(o){scene.remove(o.mesh);});
+  objects=objects.filter(function(o){return !(o.name&&o.name.indexOf('[钢结构]')===0);});
+  return old.length;
+}
+function buildSteelFrame(){
+  var p=genParams();
+  if(p.L<=0||p.W<=0||p.H<=0){toast('请填有效的厂房尺寸');return;}
+  if(p.bx<=0||p.bz<=0){toast('柱距/跨度必须大于 0');return;}
+  var nx=Math.max(1,Math.round(p.L/p.bx)),nz=Math.max(1,Math.round(p.W/p.bz));
+  var dx=p.L/nx, dz=p.W/nz;             // 实际均分柱距
+  var col='#3c5a72', beamCol='#46647e', purCol='#5a748c';
+  histLock=true; removeSteelFrame();
+  var made=[];
+  function steelO(name,x,y,z,w,d,h,color){
+    var o=addObject({id:uid++,name:'[钢结构] '+name,type:'shape',shape:'box',g:'build',w:w,d:d,h:h,color:color,x:x,z:z});
+    o.mesh.position.y=y; made.push(o.id); return o;
+  }
+  // 柱
+  for(var i=0;i<=nx;i++)for(var j=0;j<=nz;j++){
+    var x=-p.L/2+i*dx, z=-p.W/2+j*dz;
+    steelO('钢柱',x,0,z,p.cw,p.cw,p.H,col);
+  }
+  // 檐口横梁（沿 X 方向，连接同排 Z 上的相邻柱）
+  for(var j=0;j<=nz;j++)for(var i=0;i<nx;i++){
+    var x=-p.L/2+(i+0.5)*dx, z=-p.W/2+j*dz;
+    steelO('横梁',x,p.H-p.beam/2,z,dx,p.cw,p.beam,beamCol);
+  }
+  // 纵向梁（沿 Z 方向，连接同列 X 上的相邻柱）
+  for(var i=0;i<=nx;i++)for(var j=0;j<nz;j++){
+    var x=-p.L/2+i*dx, z=-p.W/2+(j+0.5)*dz;
+    steelO('纵梁',x,p.H-p.beam/2,z,p.cw,dz,p.beam*0.8,beamCol);
+  }
+  // 檩条（屋顶沿 Z 均匀铺细杆）
+  if(p.purlin){
+    var pn=Math.max(2,Math.round(p.L/1.5));
+    for(var k=0;k<=pn;k++){
+      var x=-p.L/2+k*(p.L/pn);
+      steelO('檩条',x,p.H+0.05,0,0.06,p.W,0.08,purCol);
+    }
+  }
+  // 屋顶
+  if(p.roof){
+    var rf=addObject({id:uid++,name:'[钢结构] 屋面板',type:'shape',shape:'box',g:'build',w:p.L,d:p.W,h:0.12,color:'#9fb3c4',x:0,z:0});
+    rf.mesh.position.y=p.H+p.beam; made.push(rf.id);
+  }
+  // 地坪
+  if(p.floor){
+    var fl=addObject({id:uid++,name:'[钢结构] 地坪',type:'shape',shape:'box',g:'build',w:p.L,d:p.W,h:0.06,color:'#c8d2da',x:0,z:0});
+    fl.mesh.position.y=0.03; made.push(fl.id);
+  }
+  histLock=false;
+  renderObjList();updateStats();renderSceneTree();renderList();pushHistory();
+  // 隐藏这些构件的标签（钢构太多，标签会杂乱）
+  objects.forEach(function(o){if(made.indexOf(o.id)>=0&&o.mesh.userData.label)o.mesh.userData.label.visible=false;});
+  toast('已生成钢结构：'+made.length+' 个构件（'+nx+'×'+nz+' 柱网）');
+}
+(function bindGen(){
+  var b=$('#gBuild');if(b)b.onclick=function(){buildSteelFrame();};
+  updateGenSummary();
+})();
 
 /* ---------- 窗户嵌墙 ---------- */
 var DEFAULT_SILL=0.9;
@@ -876,8 +1055,9 @@ $('#foldBtn').onclick=function(){toggleSide(false);};
 $('#sideReopen').onclick=function(){toggleSide(true);};
 function setSideTab(t){
   document.querySelectorAll('.side .ptab').forEach(function(el){el.classList.toggle('on',el.getAttribute('data-t')===t);});
-  $('#pLib').style.display=t==='lib'?'block':'none';$('#pObj').style.display=t==='obj'?'block':'none';
+  $('#pLib').style.display=t==='lib'?'block':'none';$('#pObj').style.display=t==='obj'?'block':'none';$('#pPlan').style.display=t==='plan'?'block':'none';
   if(t==='obj')renderObjList();
+  if(t==='plan')updateGenSummary();
 }
 document.querySelectorAll('.side .ptab').forEach(function(el){el.onclick=function(){setSideTab(el.getAttribute('data-t'));};});
 $('#libSearch').oninput=function(){renderLib();};
@@ -976,23 +1156,34 @@ function setRTab(t){
 document.querySelectorAll('.rpanel .rtab').forEach(function(el){el.onclick=function(){setRTab(el.getAttribute('data-t'));};});
 $('#sceneSearch').oninput=function(){renderSceneTree();};
 
-/* 场景结构树：按分组列出对象，点击定位 */
+/* 场景结构树：按分组列出对象，带类型标签/尺寸，点击定位 */
+function objType(o){
+  if(o.name&&o.name.indexOf('[钢结构]')===0)return{t:'ST',c:'#5a748c'};
+  if(o.shape==='machine')return{t:'EQ',c:'#e0915b'};
+  if(o.type==='model')return{t:'GL',c:'#4a7fb5'};
+  if(o.type==='group')return{t:'ASM',c:'#7a6fa3'};
+  if(o.g==='build')return{t:'BLD',c:'#5c7791'};
+  if(o.g==='home')return{t:'FAC',c:'#6f9e8a'};
+  return{t:'EQ',c:'#4a7fb5'};
+}
 function renderSceneTree(){
   var box=$('#sceneTree'),q=(($('#sceneSearch').value)||'').trim().toLowerCase();box.innerHTML='';
   var groups=[
-    {g:'work',n:'生产设备 / 产线'},{g:'home',n:'生活 / 办公设施'},{g:'build',n:'建筑 / 通用构件'}
+    {g:'build',n:'建筑钢构'},{g:'work',n:'生产设备 / 产线'},{g:'home',n:'生活 / 办公设施'}
   ];
+  var shown=0;
   groups.forEach(function(gr){
     var list=objects.filter(function(o){return o.g===gr.g&&(!q||o.name.toLowerCase().indexOf(q)>=0);});
-    if(!list.length)return;
-    var h=document.createElement('div');h.className='subhead';h.textContent=gr.n+' ('+list.length+')';box.appendChild(h);
+    if(!list.length)return;shown+=list.length;
+    var h=document.createElement('div');h.className='subhead';h.textContent=gr.n+'  ·  '+list.length;box.appendChild(h);
     list.forEach(function(o){
       var el=document.createElement('div');el.className='obj-item'+(selection.indexOf(o)>=0?' sel':'');
-      el.innerHTML='<span class="dot" style="background:'+o.color+'"></span><span class="nm">'+esc(o.name)+'</span><span class="eye">'+(o.group?'⚑':o.modelData?'◈':'◧')+'</span>';
+      var ty=objType(o),sz=o.w.toFixed(1)+'×'+o.d.toFixed(1)+'×'+o.h.toFixed(1);
+      el.innerHTML='<span class="tt" style="background:'+ty.c+'">'+ty.t+'</span><span class="nm">'+esc(o.name)+'</span><span class="dsz">'+sz+'</span><span class="eye">'+(o.locked?'🔒':(o.group?'⚑':o.modelData?'◈':'◧'))+'</span>';
       el.onclick=function(){selectOne(o);focusOn(o);setRTab('attr');};box.appendChild(el);
     });
   });
-  if(!objects.length)box.innerHTML='<div class="emptyprop"><span class="ic">◈</span>场景为空<br>从左侧构件库点选添加</div>';
+  if(!shown)box.innerHTML='<div class="emptyprop"><span class="ic">◈</span>'+(objects.length?'没有匹配的对象':'场景为空<br>从左侧构件库点选添加')+'</div>';
 }
 function focusOn(o){
   if(!o||!o.mesh)return;
@@ -1055,39 +1246,73 @@ function renderProp(){
   var o=selected,isModel=!!o.modelData,isGroup=!!o.group;
   $('#propTitle').textContent=o.name;
   var yv=(o.mesh&&o.mesh.position.y)||0;
-  var dims=isModel
-    ?'<div class="fld" style="color:#8a96a2;font-size:11.5px;line-height:1.7">导入模型：'+o.w.toFixed(2)+'×'+o.d.toFixed(2)+'×'+o.h.toFixed(2)+' m（尺寸自动测得）</div>'
-    :isGroup
-    ?'<div class="fld" style="color:#8a96a2;font-size:11.5px;line-height:1.7">组合对象 · '+o.childCfg.length+' 个子件（整体移动/旋转）</div>'
-    :'<div class="fld"><label>尺寸（米）　宽 W × 深 D × 高 H</label><div class="grid3"><input type="number" id="pW" step="0.1" value="'+o.w+'"><input type="number" id="pD" step="0.1" value="'+o.d+'"><input type="number" id="pH" step="0.1" value="'+o.h+'"></div></div>';
-  var colors=(isModel||isGroup)?'':'<div class="fld"><label>颜色</label></div><div class="swatches" id="pSw">'+SWATCH.map(function(c){return '<i data-c="'+c+'" style="background:'+c+'" class="'+(c.toLowerCase()===o.color.toLowerCase()?'on':'')+'"></i>';}).join('')+'</div>';
+  var ty=objType(o);
+  var areaM=(o.w*o.d).toFixed(1);
+  if(!o.meta)o.meta={};
+  var meta=o.meta;
   var zoneOpts=[['work','生产区'],['home','生活区'],['build','建筑区']].map(function(z){return '<option value="'+z[0]+'"'+(o.g===z[0]?' selected':'')+'>'+z[1]+'</option>';}).join('');
+  var szHtml=isModel
+    ?'<div style="font-size:11px;color:#8a96a2;line-height:1.7">导入模型尺寸自动测得：<b style="color:#4a5a6a">'+o.w.toFixed(2)+' × '+o.d.toFixed(2)+' × '+o.h.toFixed(2)+' m</b></div>'
+    :isGroup
+    ?'<div style="font-size:11px;color:#8a96a2">组合对象 · '+o.childCfg.length+' 个子件（整体移动/旋转）</div>'
+    :'<div class="grid3"><input type="number" id="pW" step="0.1" value="'+o.w+'" title="宽 W"><input type="number" id="pD" step="0.1" value="'+o.d+'" title="深 D"><input type="number" id="pH" step="0.1" value="'+o.h+'" title="高 H"></div>'+
+      '<div style="font-size:10px;color:#a3adb8;margin-top:6px">占地约 <b style="color:#5d6b7a">'+areaM+' m²</b> · 顺序：宽 / 深 / 高</div>';
   var winExtra='';
   if(o.shape==='window'){
     var host=o.mount?objects.filter(function(x){return x.id===o.mount.wallId;})[0]:null;
-    winExtra='<div class="fld"><label>嵌墙</label>'+
-      '<div style="display:flex;gap:6px">'+
+    winExtra='<div class="psec"><div class="sh">嵌墙设置</div><div class="sc">'+
       (o.mount
-        ?'<button id="pDetach" style="flex:1;border:1px solid #d5dde4;background:#f7f9fa;border-radius:6px;padding:6px;font-size:12px;cursor:pointer">脱离墙体</button>'
-        :'<button id="pMount" style="flex:1;border:1px solid #d5dde4;background:#f7f9fa;border-radius:6px;padding:6px;font-size:12px;cursor:pointer">贴到最近墙体</button>')+
-      '</div>'+
-      (o.mount&&host?'<div style="font-size:11px;color:#8a96a2;margin-top:5px">已嵌入：'+esc(host.name)+'（沿墙 '+Math.round(o.mount.u*100)+'%，窗台 '+o.mount.sill+' m）</div>':'<div style="font-size:11px;color:#a3adb8;margin-top:5px">未嵌墙：点上面的按钮贴到最近的墙</div>')+
-      '<div class="grid2" style="margin-top:8px"><div><label>沿墙位置（%）</label><input type="number" id="pMountU" step="5" value="'+(o.mount?Math.round(o.mount.u*100):0)+'"></div><div><label>窗台高度（m）</label><input type="number" id="pMountS" step="0.1" value="'+(o.mount?o.mount.sill:DEFAULT_SILL)+'"></div></div>'+
-      '</div>';
+        ?'<button id="pDetach" style="width:100%;border:1px solid #d5dde4;background:#f7f9fa;border-radius:6px;padding:6px;font-size:11.5px;cursor:pointer">脱离墙体</button>'
+        :'<button id="pMount" style="width:100%;border:1px solid #d5dde4;background:#f7f9fa;border-radius:6px;padding:6px;font-size:11.5px;cursor:pointer">贴到最近墙体</button>')+
+      '<div style="font-size:10.5px;color:#8a96a2;margin-top:6px">'+(o.mount&&host?'已嵌入 '+esc(host.name)+'（沿墙 '+Math.round(o.mount.u*100)+'%，窗台 '+o.mount.sill+' m）':'未嵌墙')+'</div>'+
+      '<div class="grid2" style="margin-top:8px"><div><div style="font-size:10px;color:#8a96a2">沿墙位置 %</div><input type="number" id="pMountU" step="5" value="'+(o.mount?Math.round(o.mount.u*100):0)+'"></div><div><div style="font-size:10px;color:#8a96a2">窗台高 m</div><input type="number" id="pMountS" step="0.1" value="'+(o.mount?o.mount.sill:DEFAULT_SILL)+'"></div></div>'+
+      '</div></div>';
   }else if(o.shape==='wall'){
     var mounted=objects.filter(function(x){return x.shape==='window'&&x.mount&&x.mount.wallId===o.id;}).length;
-    winExtra='<div class="fld"><label>墙体</label><div style="font-size:11.5px;color:#8a96a2">已嵌入 '+mounted+' 扇窗'+(mounted?'':'（从左侧拖“窗”到墙上，或选中窗点“贴到最近墙体”）')+'</div></div>';
+    winExtra='<div class="psec"><div class="sh">墙体</div><div class="sc" style="font-size:11px;color:#8a96a2">已嵌入 '+mounted+' 扇窗'+(mounted?'':'（把“窗”拖到墙上，或选中窗点“贴到最近墙体”）')+'</div></div>';
   }
-  a.innerHTML='<div class="fld"><label>名称</label><input type="text" id="pName" value="'+esc(o.name)+'"></div>'+dims+
-    '<div class="fld"><label>位置（米）　X / Y离地 / Z</label><div class="grid3"><input type="number" id="pX" step="0.1" value="'+o.x+'"><input type="number" id="pY" step="0.1" value="'+yv.toFixed(2)+'"><input type="number" id="pZ" step="0.1" value="'+o.z+'"></div></div>'+
-    '<div class="fld"><label>旋转角度（°）</label><input type="number" id="pR" step="15" value="'+Math.round(o.ry*180/Math.PI)+'"></div>'+
-    '<div class="fld"><label>所属区域</label><select id="pZone">'+zoneOpts+'</select></div>'+
-    '<div class="fld"><label>不透明度　<span id="pOpV">'+Math.round((o.opacity===undefined?1:o.opacity)*100)+'%</span></label><input type="range" id="pOp" min="10" max="100" value="'+Math.round((o.opacity===undefined?1:o.opacity)*100)+'" style="width:100%"></div>'+
-    winExtra+
-    colors+
-    '<div class="btnrow"><button id="pLock">'+(o.locked?'🔒 已锁定':'🔓 未锁定')+'</button><button id="pCopy">复制</button><button id="pDel" class="del">删除</button></div>'+
-    '<div class="rnote">工具条切“移动/旋转”后拖动箭头/圆环；Shift/Ctrl 可多选。锁定后不可拖动。</div>';
-  $('#pName').oninput=function(){o.name=this.value||'未命名';var lb=o.mesh.userData.label;if(lb)o.mesh.remove(lb);var nl=makeLabel(o.name,o.color);nl.position.set(0,o.h+0.55,0);o.mesh.add(nl);o.mesh.userData.label=nl;renderObjList();$('#propTitle').textContent=o.name;pushHistorySoon();};
+  var colors=(isModel||isGroup)?'':'<div class="psec"><div class="sh">外观</div><div class="sc"><div class="swatches" id="pSw">'+SWATCH.map(function(c){return '<i data-c="'+c+'" style="background:'+c+'" class="'+(c.toLowerCase()===o.color.toLowerCase()?'on':'')+'"></i>';}).join('')+'</div></div></div>';
+  a.innerHTML=
+    '<div class="objhero"><div class="badge" style="background:'+ty.c+'">'+ty.t+'</div><div class="meta"><h2>'+esc(o.name)+'</h2><p>'+(o.g==='work'?'生产设备':o.g==='build'?'建筑构件':'生活设施')+' · '+o.w.toFixed(1)+'×'+o.d.toFixed(1)+'×'+o.h.toFixed(1)+' m</p></div><button class="rf" id="pFocus" title="聚焦视角">◎</button></div>'+
+    '<div class="actrow">'+
+      '<button id="pCopy"><span class="ai">⧉</span>复制</button>'+
+      '<button id="pVisible"><span class="ai">'+(o.visible===false?'◌':'◉')+'</span>可见</button>'+
+      '<button id="pLock"><span class="ai">'+(o.locked?'🔒':'🔓')+'</span>'+(o.locked?'锁定':'解锁')+'</button>'+
+      '<button id="pDel" class="del"><span class="ai">🗑</span>删除</button>'+
+    '</div>'+
+    '<div class="psec"><div class="sh">放置 <span class="u">m / deg</span></div><div class="sc"><div class="grid2">'+
+      '<div><div style="font-size:10px;color:#8a96a2;margin-bottom:3px">X 坐标</div><input type="number" id="pX" step="0.1" value="'+o.x+'"></div>'+
+      '<div><div style="font-size:10px;color:#8a96a2;margin-bottom:3px">Z 坐标</div><input type="number" id="pZ" step="0.1" value="'+o.z+'"></div>'+
+      '<div><div style="font-size:10px;color:#8a96a2;margin-bottom:3px">基底标高 Y</div><input type="number" id="pY" step="0.1" value="'+yv.toFixed(2)+'"></div>'+
+      '<div><div style="font-size:10px;color:#8a96a2;margin-bottom:3px">水平旋转 Y</div><input type="number" id="pR" step="15" value="'+Math.round(o.ry*180/Math.PI)+'"></div>'+
+    '</div></div><div class="quickrow"><button id="pRot90">水平 +90°</button><button id="pRotN90">水平 −90°</button><button id="pAlign">轴对齐</button><button id="pZero">归零</button></div></div>'+
+    '<div class="psec"><div class="sh">尺寸 <span class="u">m</span></div><div class="sc">'+szHtml+'</div></div>'+
+    '<div class="psec"><div class="sh">显示</div><div class="sc" style="font-size:10.5px;color:#8a96a2;margin-bottom:3px">构件名称</div><div class="sc" style="padding-top:0"><select id="pShowName"><option value="1"'+(o.showName===false?'':' selected')+'>始终显示</option><option value="0"'+(o.showName===false?' selected':'')+'>选中时显示</option></select></div>'+
+      '<div class="sc" style="padding-top:6px">不透明度 <span id="pOpV" style="color:#5d6b7a">'+Math.round((o.opacity===undefined?1:o.opacity)*100)+'%</span><input type="range" id="pOp" min="10" max="100" value="'+Math.round((o.opacity===undefined?1:o.opacity)*100)+'" style="width:100%;margin-top:4px"></div></div>'+
+    '<div class="psec"><div class="sh">归类</div><div class="sc"><div style="font-size:10px;color:#8a96a2;margin-bottom:3px">名称</div><input type="text" id="pName" value="'+esc(o.name)+'"><div style="font-size:10px;color:#8a96a2;margin:8px 0 3px">所属区域</div><select id="pZone">'+zoneOpts+'</select></div></div>'+
+    '<div class="psec"><div class="sh">模块参数 <span class="u">扩展</span></div>'+
+      '<div class="meta-fld"><label>运行状态</label><select id="mRun"><option'+(meta.run==='运行中'?' selected':'')+'>运行中</option><option'+(meta.run==='待机'?' selected':'')+'>待机</option><option'+(meta.run==='停机'?' selected':'')+'>停机</option><option'+(meta.run==='维修'?' selected':'')+'>维修</option></select></div>'+
+      '<div class="meta-fld"><label>工艺类型</label><input type="text" id="mCraft" value="'+esc(meta.craft||'')+'" placeholder="如：焊接 / 装配"></div>'+
+      '<div class="meta-fld"><label>装机功率</label><input type="number" id="mPower" value="'+(meta.power||'')+'" placeholder="kW" step="0.1"></div>'+
+      '<div class="meta-fld"><label>设备备注</label><textarea id="mNote" placeholder="双交换台 / 自动上下料接口">'+esc(meta.note||'')+'</textarea></div>'+
+    '</div>'+
+    winExtra+colors+
+    '<div class="rnote">左键按住物件直接拖动；Shift/Ctrl 多选。锁定后不可移动。</div>';
+  // v10 新增控件绑定
+  $('#pFocus').onclick=function(){focusOn(o);};
+  $('#pVisible').onclick=function(){o.visible=(o.visible===false);o.mesh.visible=o.visible;if(o.group){/* group mesh 同理 */}this.querySelector('.ai').textContent=o.visible?'◉':'◌';pushHistory();};
+  function setRot(deg){o.ry=deg*Math.PI/180;o.mesh.rotation.y=o.ry;var inp=$('#pR');if(inp)inp.value=Math.round(deg);if(o.shape==='window')onWindowMoved(o);else if(o.shape==='wall'){onWallMoved(o);refreshWallHoles(o);}pushHistory();}
+  var curDeg=Math.round(o.ry*180/Math.PI);
+  $('#pRot90').onclick=function(){setRot(curDeg+90);};
+  $('#pRotN90').onclick=function(){setRot(curDeg-90);};
+  $('#pAlign').onclick=function(){setRot(Math.round(curDeg/90)*90);};
+  $('#pZero').onclick=function(){setRot(0);};
+  $('#pShowName').onchange=function(){o.showName=this.value==='1';if(o.mesh.userData.label)o.mesh.userData.label.visible=o.showName&&labelVisible;pushHistory();};
+  $('#mRun').onchange=function(){o.meta.run=this.value;pushHistory();};
+  $('#mCraft').onchange=function(){o.meta.craft=this.value;pushHistory();};
+  $('#mPower').onchange=function(){o.meta.power=this.value;pushHistory();};
+  $('#mNote').onchange=function(){o.meta.note=this.value;pushHistory();};
+  $('#pName').oninput=function(){o.name=this.value||'未命名';var lb=o.mesh.userData.label;if(lb)o.mesh.remove(lb);var nl=makeLabel(o.name,o.color);nl.position.set(0,o.h+0.28,0);o.mesh.add(nl);nl.visible=(o.showName!==false)&&labelVisible;o.mesh.userData.label=nl;renderObjList();$('.objhero .meta h2')&&($('.objhero .meta h2').textContent=o.name);$('#propTitle').textContent=o.name;pushHistorySoon();};
   if(!isModel&&!isGroup)['W','D','H'].forEach(function(k){$('#p'+k).onchange=function(){var v=parseFloat(this.value);if(v>0){o[{W:'w',D:'d',H:'h'}[k]]=v;rebuildMesh(o);if(o.shape==='wall')refreshWallHoles(o);pushHistory();}};});
   $('#pX').onchange=function(){o.x=parseFloat(this.value)||0;o.mesh.position.x=o.x;if(o.shape==='window')onWindowMoved(o);else if(o.shape==='wall')onWallMoved(o);drawDim(o);pushHistory();};
   $('#pY').onchange=function(){var v=parseFloat(this.value)||0;o.mesh.position.y=v;if(o.shape==='window'&&o.mount){o.mount.sill=+v.toFixed(2);var w=objects.filter(function(x){return x.id===o.mount.wallId;})[0];if(w)refreshWallHoles(w);}drawDim(o);pushHistory();};
@@ -1289,6 +1514,9 @@ function importDxf(text){
 /* ============ 保存 / 打开 ============ */
 function serialize(){return JSON.stringify({v:4,name:'厂区三维总图',objects:objects.map(function(o){
   var c={id:o.id,name:o.name,type:o.type,shape:o.shape,g:o.g,w:o.w,d:o.d,h:o.h,color:o.color,x:o.x,y:(o.mesh&&o.mesh.position.y)||0,z:o.z,ry:o.ry,opacity:o.opacity,locked:o.locked};
+  if(o.visible===false)c.visible=false;
+  if(o.showName===false)c.showName=false;
+  if(o.meta)c.meta=o.meta;
   if(o.mount)c.mount=o.mount;
   if(o.modelData){c.modelData=o.modelData;c.modelFmt=o.modelFmt;}
   if(o.group){c.group=true;c.childCfg=o.childCfg;}
@@ -1314,6 +1542,9 @@ function loadData(data){
       if(c.y)no.mesh.position.y=c.y;
       if(c.opacity!==undefined){no.opacity=c.opacity;if(c.opacity<1)no.mesh.traverse(function(n){if(n.isMesh&&n.material){n.material.transparent=true;n.material.opacity=c.opacity;}});}
       if(c.locked)no.locked=true;
+      if(c.visible===false){no.visible=false;no.mesh.visible=false;}
+      if(c.showName===false){no.showName=false;if(no.mesh.userData.label)no.mesh.userData.label.visible=false;}
+      if(c.meta)no.meta=c.meta;
     }
   });
   renderObjList();updateStats();renderList();refreshAllWalls();
