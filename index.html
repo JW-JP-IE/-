@@ -41,6 +41,13 @@ header .topbtn.pri{ background:#3d6b8c; border-color:#5080a3; }
 .dock button:hover{ background:#eef3f7; color:#27384a; }
 .dock button.on{ background:var(--dark); color:#fff; box-shadow:0 2px 8px #27384a55; }
 .dock .sep{ width:1px; height:22px; background:#e2e8ee; margin:0 3px; }
+.viewtools{ position:absolute; right:18px; top:14px; z-index:7; display:flex; flex-direction:column; gap:4px; padding:6px; background:#fffffff2; border:1px solid #d8dfe6; border-radius:11px; box-shadow:0 6px 20px #1b27331f; backdrop-filter:blur(5px); }
+.viewtools .vt-title{ font-size:9px; color:#8a97a4; text-align:center; letter-spacing:1px; padding:1px 0 3px; }
+.viewtools button{ border:none; background:transparent; color:#4a5a6a; border-radius:7px; padding:7px 9px; font-size:11.5px; text-align:left; cursor:pointer; white-space:nowrap; }
+.viewtools button:hover{ background:#eef3f7; color:#27384a; }
+.viewtools button:active{ background:#e2eaf1; }
+.viewtools .sep{ height:1px; background:#e2e8ee; margin:3px 2px; }
+@media(max-width:900px){ .viewtools button{ padding:6px; font-size:11px; } }
 .dock select{ border:1px solid #d8dfe6; border-radius:6px; padding:6px 5px; font-size:12px; color:#4a5a6a; background:#fff; cursor:pointer; }
 
 /* 左下操作提示 */
@@ -356,6 +363,19 @@ header .ico{ font-size:13px; }
     </div>
     <div class="rpanel-reopen" id="rReopen" title="展开面板">‹</div>
 
+    <div class="viewtools" id="viewtools">
+      <div class="vt-title">视角 / 旋转</div>
+      <button id="btnIso" title="自动计算对角视角并适配当前选中对象">◈ 自动对角</button>
+      <button id="btnFocusSel" title="聚焦选中对象；未选中时聚焦全部">◎ 对焦选中</button>
+      <button id="btnFitAll" title="将全部对象自动纳入画面">⤢ 全部适配</button>
+      <div class="sep"></div>
+      <button id="btnFront" title="从正前方查看">▣ 正视</button>
+      <button id="btnSide" title="从右侧查看">▤ 侧视</button>
+      <div class="sep"></div>
+      <button id="btnQuick90" title="选中对象水平旋转90° (R)">↻ 旋转 90°</button>
+      <button id="btnQuick180" title="选中对象水平旋转180° (Shift+R)">↺ 旋转 180°</button>
+    </div>
+
     <div class="dock" id="dock">
       <button id="btnUndo" title="撤销 (Ctrl+Z)">↶ 撤销</button>
       <button id="btnRedo" title="重做 (Ctrl+Y)">↷ 重做</button>
@@ -379,7 +399,7 @@ header .ico{ font-size:13px; }
       <button id="btnGrid" title="网格" class="on">▦ 网格</button>
     </div>
 
-    <div class="hint" id="hint">左键点选 · <b>按住物件拖动即可移动</b> · 空白处拖动框选 · 中键旋转 · 右键平移 · 空格+左键旋转 · 滚轮缩放 · Shift 追加多选</div>
+    <div class="hint" id="hint">左键点选/拖物件 · 空白拖动框选 · 中键或空格+左键旋转视角 · 右键平移 · 滚轮缩放 · <b>F 对焦 · R 旋转90° · Shift+R 旋转180°</b> · Shift 追加多选</div>
     <div class="compass" id="compass"><div class="ring"></div><span class="tick n">N</span><span class="tick s">S</span><span class="tick e">E</span><span class="tick w">W</span><div class="needle" id="needle"></div></div>
     <div class="selbox" id="selbox"></div>
     <div class="tipbar" id="tipbar"></div>
@@ -1333,9 +1353,64 @@ function renderSceneTree(){
   });
   if(!shown)box.innerHTML='<div class="emptyprop"><span class="ic">◈</span>'+(objects.length?'没有匹配的对象':'场景为空<br>从左侧构件库点选添加')+'</div>';
 }
-function focusOn(o){
-  if(!o||!o.mesh)return;
-  orbit.target.set(o.mesh.position.x,0.4,o.mesh.position.z);orbit.update();
+/* ---------- v14 自动对焦 / 对角视角 / 整组旋转 ---------- */
+var camAnim=null;
+function objectBox(o){
+  if(!o||!o.mesh||o.visible===false)return null;
+  var label=o.mesh.userData.label,parent=(label&&label.parent)?label.parent:null;
+  if(parent)parent.remove(label);
+  var box=new THREE.Box3().setFromObject(o.mesh);
+  if(parent)parent.add(label);
+  return box.isEmpty()?null:box;
+}
+function selectionBox(){
+  var box=new THREE.Box3(),n=0;
+  (selection.length?selection:objects).forEach(function(o){var b=objectBox(o);if(b){box.union(b);n++;}});
+  return n?box:null;
+}
+function animateView(target,position){
+  camAnim={t0:performance.now(),dur:480,fromT:orbit.target.clone(),toT:target.clone(),fromP:camera.position.clone(),toP:position.clone()};
+}
+function viewScene(mode){
+  var box=selectionBox();
+  if(!box){toast('场景中还没有可查看的对象');return;}
+  var target=box.getCenter(new THREE.Vector3()),size=box.getSize(new THREE.Vector3());
+  var radius=Math.max(size.x,size.y,size.z,0.8)*0.72;
+  var vFov=camera.fov*Math.PI/180,hFov=2*Math.atan(Math.tan(vFov/2)*camera.aspect);
+  var dist=radius/Math.sin(Math.min(vFov,hFov)/2)*1.18;
+  dist=Math.max(3,Math.min(600,dist));
+  var dir;
+  if(mode==='iso')dir=new THREE.Vector3(1,0.82,1).normalize();
+  else if(mode==='top')dir=new THREE.Vector3(0,1,0.001).normalize();
+  else if(mode==='front')dir=new THREE.Vector3(0,0.08,1).normalize();
+  else if(mode==='side')dir=new THREE.Vector3(1,0.08,0).normalize();
+  else dir=camera.position.clone().sub(orbit.target).normalize();
+  animateView(target,target.clone().addScaledVector(dir,dist));
+  var names={iso:'自动对角',top:'俯视',front:'正视',side:'侧视',focus:'对焦'};
+  tip(names[mode]||'视角已更新');
+}
+function focusOn(o){if(o)selectOne(o);viewScene('focus');}
+function rotateSelection(deg){
+  if(!selection.length){toast('请先选中要旋转的对象');return;}
+  if(selection.some(function(o){return o.locked;})){toast('选中对象中有锁定对象，请先解锁');return;}
+  var rad=deg*Math.PI/180,cos=Math.cos(rad),sin=Math.sin(rad);
+  var box=new THREE.Box3();
+  selection.forEach(function(o){var b=objectBox(o);if(b)box.union(b);});
+  if(box.isEmpty())return;
+  var center=box.getCenter(new THREE.Vector3());
+  // 选中墙时把门窗纳入同一变换，避免旋转后墙洞与门窗错位。
+  var list=selection.slice();
+  selection.forEach(function(o){if(o.shape==='wall')objects.forEach(function(w){if(isOpen(w)&&w.mount&&w.mount.wallId===o.id&&list.indexOf(w)<0)list.push(w);});});
+  list.forEach(function(o){
+    var dx=o.mesh.position.x-center.x,dz=o.mesh.position.z-center.z;
+    o.x=+(center.x+dx*cos+dz*sin).toFixed(3);
+    o.z=+(center.z-dx*sin+dz*cos).toFixed(3);
+    o.ry=+(o.ry+rad).toFixed(6);
+    o.mesh.position.x=o.x;o.mesh.position.z=o.z;o.mesh.rotation.y=o.ry;
+  });
+  objects.forEach(function(o){if(o.shape==='wall'){onWallMoved(o);refreshWallHoles(o);}else if(isOpen(o)&&list.indexOf(o)>=0)onWindowMoved(o);});
+  refreshSelHighlight();if(selected)drawDim(selected);renderProp();renderObjList();updateStats();pushHistory();
+  toast('已水平旋转 '+deg+'°'+(list.length>1?'（'+list.length+' 个对象）':''));
 }
 
 /* 面积与设备清单 + BOM + 导出CSV */
@@ -1436,7 +1511,7 @@ function renderProp(){
       '<div><div style="font-size:10px;color:#8a96a2;margin-bottom:3px">Z 坐标</div><input type="number" id="pZ" step="0.1" value="'+o.z+'"></div>'+
       '<div><div style="font-size:10px;color:#8a96a2;margin-bottom:3px">基底标高 Y</div><input type="number" id="pY" step="0.1" value="'+yv.toFixed(2)+'"></div>'+
       '<div><div style="font-size:10px;color:#8a96a2;margin-bottom:3px">水平旋转 Y</div><input type="number" id="pR" step="15" value="'+Math.round(o.ry*180/Math.PI)+'"></div>'+
-    '</div></div><div class="quickrow"><button id="pRot90">水平 +90°</button><button id="pRotN90">水平 −90°</button><button id="pAlign">轴对齐</button><button id="pZero">归零</button></div></div>'+
+    '</div></div><div class="quickrow"><button id="pRot90">水平 +90°</button><button id="pRotN90">水平 −90°</button><button id="pRot180">水平 180°</button><button id="pAlign">轴对齐</button><button id="pZero">归零</button></div></div>'+
     '<div class="psec"><div class="sh">尺寸 <span class="u">m</span></div><div class="sc">'+szHtml+'</div></div>'+
     '<div class="psec"><div class="sh">显示</div><div class="sc" style="font-size:10.5px;color:#8a96a2;margin-bottom:3px">构件名称</div><div class="sc" style="padding-top:0"><select id="pShowName"><option value="1"'+(o.showName===false?'':' selected')+'>始终显示</option><option value="0"'+(o.showName===false?' selected':'')+'>选中时显示</option></select></div>'+
       '<div class="sc" style="padding-top:6px">不透明度 <span id="pOpV" style="color:#5d6b7a">'+Math.round((o.opacity===undefined?1:o.opacity)*100)+'%</span><input type="range" id="pOp" min="10" max="100" value="'+Math.round((o.opacity===undefined?1:o.opacity)*100)+'" style="width:100%;margin-top:4px"></div></div>'+
@@ -1456,6 +1531,7 @@ function renderProp(){
   var curDeg=Math.round(o.ry*180/Math.PI);
   $('#pRot90').onclick=function(){setRot(curDeg+90);};
   $('#pRotN90').onclick=function(){setRot(curDeg-90);};
+  $('#pRot180').onclick=function(){setRot(curDeg+180);};
   $('#pAlign').onclick=function(){setRot(Math.round(curDeg/90)*90);};
   $('#pZero').onclick=function(){setRot(0);};
   $('#pShowName').onchange=function(){o.showName=this.value==='1';applyLabelVisibility();pushHistory();};
@@ -1514,8 +1590,15 @@ $('#btnShadow').onclick=function(){
 };
 $('#btnGrid').onclick=function(){gridOn=!gridOn;grid.visible=gridOn;floor.visible=gridOn;this.classList.toggle('on',gridOn);};
 $('#btnLib').onclick=function(){toggleSide();};
-$('#btnTop').onclick=function(){camera.position.set(0,42,0.01);orbit.target.set(0,0,0);orbit.update();tip('俯视');};
-$('#btn3d').onclick=function(){camera.position.set(22,20,26);orbit.target.set(0,0,0);orbit.update();tip('立体');};
+$('#btnTop').onclick=function(){viewScene('top');};
+$('#btn3d').onclick=function(){viewScene('iso');};
+$('#btnIso').onclick=function(){viewScene('iso');};
+$('#btnFocusSel').onclick=function(){viewScene('focus');};
+$('#btnFitAll').onclick=function(){clearSelection();viewScene('focus');};
+$('#btnFront').onclick=function(){viewScene('front');};
+$('#btnSide').onclick=function(){viewScene('side');};
+$('#btnQuick90').onclick=function(){rotateSelection(90);};
+$('#btnQuick180').onclick=function(){rotateSelection(180);};
 
 /* ============ 测距 / 画线 ============ */
 function groundPoint(e){
@@ -1724,6 +1807,8 @@ document.addEventListener('keydown',function(e){
   if(!typing&&e.code==='Space'){e.preventDefault();if(!spaceDown){spaceDown=true;orbit.mouseButtons.LEFT=THREE.MOUSE.ROTATE;renderer.domElement.style.cursor='';}return;}
   if(typing)return;
   if(e.key==='Delete'&&selection.length){selection.slice().forEach(removeObject);}
+  if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&(e.key==='r'||e.key==='R')){e.preventDefault();rotateSelection(e.shiftKey?180:90);}
+  if(!e.ctrlKey&&!e.metaKey&&(e.key==='f'||e.key==='F')){e.preventDefault();viewScene('focus');}
   if(e.key==='Escape'){if(objDrag){objDrag=null;orbit.enabled=true;renderer.domElement.style.cursor='';}clearSelection();$('#ctxmenu').style.display='none';$('#modal').style.display='none';$('#cmodal').style.display='none';}
 });
 document.addEventListener('keyup',function(e){
@@ -1733,8 +1818,17 @@ document.addEventListener('keyup',function(e){
 /* ============ 循环 / 启动 ============ */
 function resize(){var w=vp.clientWidth,h=vp.clientHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);drawDim(selected);}
 window.addEventListener('resize',resize);
+renderer.domElement.addEventListener('pointerdown',function(){camAnim=null;},{passive:true});
+renderer.domElement.addEventListener('wheel',function(){camAnim=null;},{passive:true});
 var _sig='';
-function loop(){requestAnimationFrame(loop);orbit.update();
+function loop(){requestAnimationFrame(loop);
+  if(camAnim){
+    var p=Math.min(1,(performance.now()-camAnim.t0)/camAnim.dur),e=1-Math.pow(1-p,3);
+    orbit.target.lerpVectors(camAnim.fromT,camAnim.toT,e);
+    camera.position.lerpVectors(camAnim.fromP,camAnim.toP,e);
+    if(p>=1)camAnim=null;
+  }
+  orbit.update();
   var sig=camera.position.x.toFixed(2)+','+camera.position.y.toFixed(2)+','+camera.position.z.toFixed(2)+','+orbit.target.x.toFixed(2)+','+orbit.target.z.toFixed(2);
   if(sig!==_sig){_sig=sig;if(selected&&dimOn)drawDim(selected);updateCompass();}
   renderer.render(scene,camera);
