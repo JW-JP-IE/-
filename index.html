@@ -100,7 +100,13 @@ header .topbtn.pri{ background:#3d6b8c; border-color:#5080a3; }
 .card .cn{ font-size:10.8px; font-weight:600; color:#3a4a5b; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
 .card .cs{ font-size:9px; color:#a2aebb; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
 .card .rm{ position:absolute; top:2px; right:3px; color:#c9b2ae; font-size:12px; display:none; }
-.card.custom:hover .rm{ display:block; }
+.card.custom:hover .rm,.card.custom:hover .ren{ display:block; }
+.card .ren{ position:absolute; top:2px; right:19px; color:#7893a8; font-size:11px; display:none; padding:0 2px; }
+.libmanage{ display:flex; gap:5px; padding:8px 8px 4px; }
+.libmanage button{ flex:1; border:1px solid #d7e1e9; background:#f7fafc; color:#4a6478; border-radius:6px; padding:6px 3px; font-size:10.5px; cursor:pointer; white-space:nowrap; }
+.libmanage button:hover{ background:#eaf3f8; border-color:#9db9cc; }
+.cat-head .edit{ font-size:10px; color:#9aa7b4; padding:0 2px; }
+.cat-head .edit:hover{ color:var(--brand); }
 /* 场景对象树 */
 .obj-item{ display:flex; align-items:center; gap:8px; padding:6px 11px; cursor:pointer; font-size:11.5px; border-left:3px solid transparent; }
 .obj-item:hover{ background:#f3f7fa; } .obj-item.sel{ background:#eaf2f8; border-left-color:var(--accent); }
@@ -329,6 +335,7 @@ header .ico{ font-size:13px; }
           <h2>构件与设备库</h2>
           <div class="libsearch"><span>⌕</span><input type="text" id="libSearch" placeholder="搜索设备、构件区域..."></div>
         </div>
+        <div class="libmanage"><button id="btnAddCat">＋ 分类</button><button id="btnAddModel">＋ 模型</button><button id="btnSaveLibModel">保存选中</button></div>
         <div id="libCats"></div>
       </div>
       <div class="pbody" id="pObj" style="display:none">
@@ -412,6 +419,8 @@ header .ico{ font-size:13px; }
 <div class="ctxmenu" id="ctxmenu"><div id="ctxGroup">🔗 建组（选中对象）</div><div id="ctxCancel">取消</div></div>
 
 <div class="modal" id="modal"><div class="box"><h2 id="mTitle">方案数据</h2><p id="mDesc"></p><textarea id="mText" spellcheck="false"></textarea><div class="foot"><button id="mCancel">取消</button><button class="pri" id="mOk">确定</button></div></div></div>
+<div class="modal" id="nameModal"><div class="box"><h2 id="nameTitle">重命名</h2><p>名称会保存在当前浏览器的构件库中。</p><div class="row"><div><label>名称</label><input type="text" id="nameText"></div></div><div class="foot"><button id="nameCancel">取消</button><button class="pri" id="nameOk">确定</button></div></div></div>
+<div class="modal" id="saveLibModal"><div class="box"><h2>保存选中对象到模型库</h2><p>保存后可从构件库重复拖入场景；导入的 GLB / OBJ / STL 模型也可以保存。</p><div class="row"><div><label>模型名称</label><input type="text" id="saveLibName"></div><div><label>所属分类</label><select id="saveLibGroup"></select></div></div><div class="foot"><button id="saveLibCancel">取消</button><button class="pri" id="saveLibOk">保存到模型库</button></div></div></div>
 <div class="modal" id="cmodal"><div class="box"><h2>新增自定义物件</h2><p>填名称和尺寸，做成组合模型，加入物件库永久保存。</p>
   <div class="row">
     <div><label>名称</label><input type="text" id="cName" placeholder="如：会议桌"></div>
@@ -481,8 +490,10 @@ var LIB=[
   {key:'win',g:'build',name:'窗',shape:'window',icon:'#7fa3b5',w:1.2,d:0.12,h:1.2},
   {key:'stair',g:'build',name:'楼梯',shape:'stair',icon:'#94a0ad',w:1.2,d:3,h:1.8}
 ];
-var CUSTOM_KEY='layout_custom_lib_v3';
+var CUSTOM_KEY='layout_custom_lib_v3',CUSTOM_CATS_KEY='layout_custom_cats_v1',GROUP_NAMES_KEY='layout_group_names_v1';
 try{var custom=JSON.parse(localStorage.getItem(CUSTOM_KEY)||'[]');}catch(e){var custom=[];}
+try{var customGroups=JSON.parse(localStorage.getItem(CUSTOM_CATS_KEY)||'[]');}catch(e){var customGroups=[];}
+try{var groupNames=JSON.parse(localStorage.getItem(GROUP_NAMES_KEY)||'{}');}catch(e){var groupNames={};}
 var SWATCH=['#7d9a8e','#8fae9f','#a8988a','#b39b78','#c0a882','#8a959f','#9a8fa3','#a89a8c','#c4a98a','#8b98a4','#a98b6f','#7fa3b5','#6f8fb0','#d98b5f'];
 
 /* ============ 组合模型 ============ */
@@ -1257,37 +1268,47 @@ var LIB_GROUPS=[
   {g:'build',num:'03',name:'建筑 / 通用构件'}
 ];
 var foldedLib={};
+function allGroups(){return [{g:'mymodels',num:'00',name:'我的模型'}].concat(LIB_GROUPS,customGroups);}
+function groupName(g){return groupNames[g]||(allGroups().filter(function(x){return x.g===g;})[0]||{}).name||g;}
+function saveGroups(){try{localStorage.setItem(CUSTOM_CATS_KEY,JSON.stringify(customGroups));localStorage.setItem(GROUP_NAMES_KEY,JSON.stringify(groupNames));}catch(e){toast('分类保存失败：浏览器存储空间不足');}}
+function fillGroupOptions(sel){var box=$('#cGroup');if(box){box.innerHTML=allGroups().map(function(g){return '<option value="'+g.g+'">'+esc(groupName(g.g))+'</option>';}).join('');box.value=sel||'mymodels';}var sb=$('#saveLibGroup');if(sb){sb.innerHTML=allGroups().map(function(g){return '<option value="'+g.g+'">'+esc(groupName(g.g))+'</option>';}).join('');sb.value=sel||'mymodels';}}
 function renderLib(){
   var box=$('#libCats'),q=(($('#libSearch').value)||'').trim().toLowerCase();box.innerHTML='';
   var total=0;
-  LIB_GROUPS.forEach(function(gr){
+  allGroups().forEach(function(gr){
     var all=LIB.filter(function(it){return it.g===gr.g;}).concat(custom.filter(function(it){return it.g===gr.g;}));
     var list=all.filter(function(it){return !q||it.name.toLowerCase().indexOf(q)>=0;});
-    if(!list.length)return;total+=list.length;
+    if(!list.length&&gr.g!=='mymodels'&&customGroups.indexOf(gr)<0)return;total+=list.length;
     var cat=document.createElement('div');cat.className='cat'+(foldedLib[gr.g]?' fold':'');
     var head=document.createElement('div');head.className='cat-head';
-    head.innerHTML='<span class="num">'+gr.num+'</span><span class="nm">'+gr.name+'</span><span class="cnt">'+list.length+'</span><span class="arw">▼</span>';
-    head.onclick=function(){foldedLib[gr.g]=!foldedLib[gr.g];cat.classList.toggle('fold',foldedLib[gr.g]);};
+    head.innerHTML='<span class="num">'+gr.num+'</span><span class="nm">'+esc(groupName(gr.g))+'</span><span class="cnt">'+list.length+'</span><span class="edit" title="重命名分类">✎</span><span class="arw">▼</span>';
+    head.onclick=function(e){if(e.target.classList.contains('edit'))return;foldedLib[gr.g]=!foldedLib[gr.g];cat.classList.toggle('fold',foldedLib[gr.g]);};
+    head.querySelector('.edit').onclick=function(e){e.stopPropagation();askName('重命名分类',groupName(gr.g),function(v){groupNames[gr.g]=v;saveGroups();renderLib();});};
     cat.appendChild(head);
     var body=document.createElement('div');body.className='cat-body';
     var grid=document.createElement('div');grid.className='cardgrid';
     list.forEach(function(it){grid.appendChild(libCard(it,custom.indexOf(it)>=0));});
+    if(!list.length&&!q){var add=document.createElement('div');add.className='card';add.style.cssText='border-style:dashed;color:#8a9aa8;justify-content:center;min-height:64px';add.innerHTML='<div style="font-size:20px">＋</div><div class="cn">添加模型</div>';add.onclick=function(){openCustom(gr.g);};grid.appendChild(add);}
     body.appendChild(grid);cat.appendChild(body);box.appendChild(cat);
   });
-  if(!total)box.innerHTML='<div style="padding:24px 12px;text-align:center;color:#aab5c0;font-size:11.5px">没有匹配的物件</div>';
+  if(!total&&q)box.innerHTML='<div style="padding:24px 12px;text-align:center;color:#aab5c0;font-size:11.5px">没有匹配的物件</div>';
 }
 function libCard(it,isCustom){
   var el=document.createElement('div');el.className='card'+(isCustom?' custom':'');
-  el.innerHTML='<span class="rm" title="删除">×</span><div class="ci">'+shapeIcon(it.shape||'box',it.icon)+'</div><div class="cn">'+esc(it.name)+'</div><div class="cs">'+it.w+'×'+it.d+'×'+it.h+' m</div>';
+  el.innerHTML=(isCustom?'<span class="ren" title="重命名">✎</span><span class="rm" title="删除">×</span>':'')+'<div class="ci">'+shapeIcon(it.shape||'box',it.icon)+'</div><div class="cn">'+esc(it.name)+'</div><div class="cs">'+it.w+'×'+it.d+'×'+it.h+' m</div>';
   el.onclick=function(){
     var n=objects.length;
     var px=Math.round(((n%6-3)*2.2)/snapStep)*snapStep,pz=Math.round((Math.floor(n/6)*2.2-2)/snapStep)*snapStep;
-    var o=addObject({id:uid++,name:it.name,type:'shape',shape:it.shape||'box',g:it.g,w:it.w,d:it.d,h:it.h,color:it.icon,x:px,z:pz});
+    if(it.type==='model'&&it.modelData){importModelFromData(it.modelData,it.modelFmt,it.name,px,pz,0,function(o){selectOne(o);if($('#side').classList.contains('hidden'))toggleSide(true);});return;}
+    var o=addObject({id:uid++,name:it.name,type:'shape',shape:it.shape||'box',g:['work','home','build'].indexOf(it.g)>=0?it.g:'work',w:it.w,d:it.d,h:it.h,color:it.icon,x:px,z:pz});
     if(isOpen(o)){var near=nearestWall(px,pz,3.5);if(near){mountWindow(o,near.wall,false);pushHistory();}}
     if(o.shape==='wall')refreshWallHoles(o);
     selectOne(o);if($('#side').classList.contains('hidden'))toggleSide(true);
   };
-  var rm=el.querySelector('.rm');if(rm)rm.onclick=function(e){e.stopPropagation();if(!confirm('删除自定义物件「'+it.name+'」？'))return;custom=custom.filter(function(x){return x.key!==it.key;});saveCustom();renderLib();};
+  if(isCustom){
+    var ren=el.querySelector('.ren');ren.onclick=function(e){e.stopPropagation();askName('重命名模型',it.name,function(v){it.name=v;saveCustom();renderLib();});};
+    var rm=el.querySelector('.rm');rm.onclick=function(e){e.stopPropagation();if(!confirm('删除自定义物件「'+it.name+'」？'))return;custom=custom.filter(function(x){return x.key!==it.key;});saveCustom();renderLib();};
+  }
   return el;
 }
 function renderObjList(){
@@ -1299,13 +1320,31 @@ function renderObjList(){
   });
 }
 function saveCustom(){try{localStorage.setItem(CUSTOM_KEY,JSON.stringify(custom));}catch(e){toast('保存失败：空间不足');}}
-function openCustom(group){$('#cGroup').value=group;$('#cName').value='';$('#cW').value=1;$('#cD').value=1;$('#cH').value=1;$('#cmodal').style.display='flex';}
+var nameCallback=null;
+function askName(title,value,cb){$('#nameTitle').textContent=title;$('#nameText').value=value||'';nameCallback=cb;$('#nameModal').style.display='flex';setTimeout(function(){$('#nameText').focus();$('#nameText').select();},30);}
+$('#nameCancel').onclick=function(){$('#nameModal').style.display='none';nameCallback=null;};
+$('#nameOk').onclick=function(){var v=$('#nameText').value.trim();if(!v){alert('请填写名称');return;}var cb=nameCallback;$('#nameModal').style.display='none';nameCallback=null;if(cb)cb(v);};
+function openCustom(group){fillGroupOptions(group||'mymodels');$('#cName').value='';$('#cW').value=1;$('#cD').value=1;$('#cH').value=1;$('#cmodal').style.display='flex';}
+$('#btnAddModel').onclick=function(){openCustom('mymodels');};
+$('#btnAddCat').onclick=function(){askName('新增分类','',function(v){if(allGroups().some(function(g){return groupName(g.g)===v;})){toast('已有同名分类');return;}customGroups.push({g:'cat_'+Date.now(),num:String(LIB_GROUPS.length+customGroups.length+1).padStart(2,'0'),name:v});saveGroups();renderLib();toast('已新增分类：'+v);});};
+$('#btnSaveLibModel').onclick=function(){
+  if(!selected){toast('请先选中场景中的一个模型');return;}
+  if(selected.group){toast('组合对象请先保存为方案文件；单个模型可直接加入模型库');return;}
+  $('#saveLibName').value=selected.name;fillGroupOptions(selected.g==='mymodels'?'mymodels':(selected.g||'mymodels'));$('#saveLibModal').style.display='flex';
+};
+$('#saveLibCancel').onclick=function(){$('#saveLibModal').style.display='none';};
+$('#saveLibOk').onclick=function(){
+  var o=selected,name=$('#saveLibName').value.trim();if(!o||!name){alert('请填写模型名称');return;}
+  var entry={key:'c'+Date.now(),g:$('#saveLibGroup').value,name:name,shape:o.shape||'box',icon:o.color||'#6f8fb0',w:o.w,d:o.d,h:o.h};
+  if(o.modelData){entry.type='model';entry.modelData=o.modelData;entry.modelFmt=o.modelFmt;}
+  custom.push(entry);saveCustom();renderLib();$('#saveLibModal').style.display='none';toast('已保存到模型库：'+name);
+};
 $('#cCancel').onclick=function(){$('#cmodal').style.display='none';};
 $('#cOk').onclick=function(){
   var name=$('#cName').value.trim();if(!name){alert('请填名称');return;}
   var w=parseFloat($('#cW').value)||1,d=parseFloat($('#cD').value)||1,h=parseFloat($('#cH').value)||1,shape=$('#cShape').value,g=$('#cGroup').value;
   var pal={work:'#6f8fb0',home:'#7d9a8e',build:'#8b98a4'};
-  custom.push({key:'c'+Date.now(),g:g,name:name,shape:shape,icon:pal[g],w:w,d:d,h:h});saveCustom();renderLib();$('#cmodal').style.display='none';toast('已加入物件库：'+name);
+  custom.push({key:'c'+Date.now(),g:g,name:name,shape:shape,icon:pal[g]||'#6f8fb0',w:w,d:d,h:h});saveCustom();renderLib();$('#cmodal').style.display='none';toast('已加入物件库：'+name);
 };
 /* 右侧面板：tab 切换 / 折叠 */
 function toggleRPanel(show){
