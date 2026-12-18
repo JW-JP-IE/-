@@ -397,6 +397,7 @@ header .ico{ font-size:13px; }
       <div class="sep"></div>
       <button id="btnMove" class="on" title="移动工具">✥ 移动</button>
       <button id="btnRotate" title="旋转工具">⟳ 旋转</button>
+      <button id="btnStretch" title="端点拉伸：选中墙，拖两端蓝色圆点改长度">↔ 拉伸</button>
       <div class="sep"></div>
       <button id="btnMeasure" title="测距">📏 测距</button>
       <button id="btnDraw" title="画线">✎ 画线</button>
@@ -779,6 +780,7 @@ var cadGroup=new THREE.Group();scene.add(cadGroup);
 /* ============ 状态 ============ */
 var objects=[], selected=null, selection=[], uid=1, groupNo=1;
 var toolMode='translate';
+var stretchMode=false;
 var snapOn=true, snapStep=0.5, dimOn=true, shadowOn=true, gridOn=true;
 var noOverlapOn=true; // 放下物件时自动错开重叠
 var measureMode=false, measurePts=[], measureGroup=new THREE.Group();measureGroup.userData.tags=[];scene.add(measureGroup);
@@ -1127,6 +1129,21 @@ function snapUValue(u){
   t.forEach(function(v){var d=Math.abs(u-v);if(d<bd){bd=d;best=v;}});
   return Math.max(-0.42,Math.min(0.42,best));
 }
+// 墙尺寸变化时：按门窗已有的 u 比例重新贴合到墙上（u 不变，位置随墙长/朝向走）
+function reflowOpeningsOnWall(wall){
+  if(!wall)return;
+  objects.forEach(function(o){
+    if(!isOpen(o)||!o.mount||o.mount.wallId!==wall.id)return;
+    var u=Math.max(-0.42,Math.min(0.42,o.mount.u||0));
+    var ry=wall.ry||0,uLen=u*wall.w;
+    o.x=+(wall.x+uLen*Math.cos(ry)).toFixed(2);
+    o.z=+(wall.z+uLen*Math.sin(ry)).toFixed(2);
+    o.ry=ry;
+    o.mesh.position.x=o.x;o.mesh.position.z=o.z;o.mesh.rotation.y=ry;
+    o._holeDirty=true;
+  });
+  refreshWallHoles(wall);
+}
 // 窗被拖动后：若挂载，沿墙重新求 u 并贴合；若拖离过远则自动脱离
 function onWindowMoved(win){
   if(!win.mount)return;
@@ -1217,10 +1234,11 @@ function updateSelHighlight(){
     if(parent)parent.add(label);
   });
 }
-function clearSelection(){selection=[];selected=null;tc.detach();clearDim();clearSelHighlight();applyLabelVisibility();renderProp();renderObjList();}
+function clearSelection(){selection=[];selected=null;tc.detach();clearDim();clearSelHighlight();applyLabelVisibility();renderProp();renderObjList();if(stretchMode)clearStretchHandles();}
 function selectOne(o){
   if(!o){clearSelection();return;}
   selection=[o];selected=o;tc.attach(o.mesh);drawDim(o);refreshSelHighlight();applyLabelVisibility();renderProp();renderObjList();
+  if(stretchMode){tc.detach();if(o.shape==='wall')buildStretchHandles(o);else clearStretchHandles();}
 }
 function selectMany(arr,additive){
   if(!additive){selection=arr.slice();}
@@ -1351,10 +1369,76 @@ function pickObject(e){
   var node=hits[0].object;while(node&&node.userData.id===undefined)node=node.parent;
   return objects.filter(function(x){return x.id===(node?node.userData.id:null);})[0]||null;
 }
+/* ===== v31 端点拉伸：选中墙拖两端手柄改长度 ===== */
+var stretchHandles=new THREE.Group();stretchHandles.userData.handles=[];scene.add(stretchHandles);
+var stretchDrag=null;
+var stretchTag=document.createElement('div');
+stretchTag.style.cssText='position:absolute;display:none;padding:3px 9px;background:#2f8fd8;color:#fff;border-radius:5px;font-size:12px;font-weight:600;pointer-events:none;transform:translate(-50%,-50%);z-index:20;white-space:nowrap;';
+vp.appendChild(stretchTag);
+function clearStretchHandles(){
+  var hs=stretchHandles.userData.handles||[];
+  hs.forEach(function(h){stretchHandles.remove(h);disposeMesh(h);});
+  stretchHandles.userData.handles=[];
+}
+function buildStretchHandles(o){
+  clearStretchHandles();
+  if(!o||o.shape!=='wall'||o.locked)return;
+  o.mesh.updateMatrixWorld(true);
+  [-1,1].forEach(function(side){
+    var h=new THREE.Mesh(new THREE.SphereGeometry(0.24,14,10),new THREE.MeshBasicMaterial({color:0x2f8fd8,depthTest:false,transparent:true,opacity:0.95}));
+    h.userData.stretchEnd=side;h.renderOrder=998;
+    var v=o.mesh.localToWorld(new THREE.Vector3(side*o.w/2,o.h+0.1,0));
+    h.position.copy(v);
+    stretchHandles.add(h);stretchHandles.userData.handles.push(h);
+  });
+}
+function showStretchTag(v){stretchTag.style.display=v?'block':'none';}
+function updateStretchTag(o){
+  if(!stretchDrag)return;
+  var axis=stretchDrag.axis,p=new THREE.Vector3(o.x,0,o.z).addScaledVector(axis,stretchDrag.side*o.w/2);
+  p.y=o.h+0.18;var sc=projectToScreen(p);
+  stretchTag.textContent='↔ 长 '+o.w.toFixed(2)+' m';
+  stretchTag.style.left=sc.x+'px';stretchTag.style.top=sc.y+'px';
+}
+function startStretch(e,h){
+  if(!selected||selected.shape!=='wall'||selected.locked)return;
+  var o=selected,side=h.userData.stretchEnd;
+  var q=o.mesh.getWorldQuaternion(new THREE.Quaternion());
+  var axis=new THREE.Vector3(1,0,0).applyQuaternion(q);axis.y=0;
+  if(axis.lengthSq()<1e-6)axis.set(1,0,0);axis.normalize();
+  var fixed=new THREE.Vector3(o.x,0,o.z).addScaledVector(axis,-side*o.w/2);
+  setMouseRay(e);var hit=new THREE.Vector3();
+  if(!ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),hit))return;
+  stretchDrag={o:o,side:side,axis:axis,fixed:fixed,startW:o.w,moved:false,sx:e.clientX,sy:e.clientY};
+  renderer.domElement.style.cursor='ew-resize';orbit.enabled=false;showStretchTag(true);updateStretchTag(o);
+}
+function onStretchMove(e){
+  var d=stretchDrag,o=d.o;
+  if(Math.abs(e.clientX-d.sx)+Math.abs(e.clientY-d.sy)>3)d.moved=true;
+  setMouseRay(e);var hit=new THREE.Vector3();
+  if(!ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),hit))return;
+  var proj=hit.clone().sub(d.fixed).dot(d.axis)*d.side;
+  var minL=Math.max(o.d*2,0.4);
+  var newLen=Math.max(minL,proj);
+  if(snapOn)newLen=Math.max(minL,Math.round(newLen/snapStep)*snapStep);
+  newLen=Math.min(newLen,60);
+  var nc=d.fixed.clone().addScaledVector(d.axis,d.side*newLen/2);
+  o.w=+newLen.toFixed(3);o.x=+nc.x.toFixed(3);o.z=+nc.z.toFixed(3);
+  o.mesh.position.x=o.x;o.mesh.position.z=o.z;
+  rebuildMesh(o);buildStretchHandles(o);
+  reflowOpeningsOnWall(o);
+  updateStretchTag(o);
+}
+function endStretch(e){
+  var d=stretchDrag,o=d.o,moved=d.moved;
+  stretchDrag=null;renderer.domElement.style.cursor='';orbit.enabled=true;showStretchTag(false);
+  if(moved){pushHistory();tip('墙长已改为 '+o.w.toFixed(2)+' m');buildStretchHandles(o);}
+}
 renderer.domElement.addEventListener('pointerdown',function(e){
   if(e.button===2){rightStart={x:e.clientX,y:e.clientY};return;}
   if(e.button!==0)return;
   if(measureMode||drawMode||spaceDown||tc.axis||tc.dragging)return;
+  if(stretchMode){setMouseRay(e);var hs=ray.intersectObjects((stretchHandles.userData.handles||[]),false);if(hs.length){startStretch(e,hs[0].object);return;}}
   var o=pickObject(e);
   if(o){
     var additive=e.shiftKey||e.ctrlKey||e.metaKey;
@@ -1380,6 +1464,7 @@ renderer.domElement.addEventListener('pointerdown',function(e){
   renderer.domElement.style.cursor='crosshair';
 });
 window.addEventListener('pointermove',function(e){
+  if(stretchDrag){onStretchMove(e);return;}
   if(objDrag){
     setMouseRay(e);
     if(!ray.ray.intersectPlane(dragPlane,dragHit))return;
@@ -1410,6 +1495,7 @@ window.addEventListener('pointermove',function(e){
   renderer.domElement.style.cursor=pickObject(e)?'grab':'';
 });
 window.addEventListener('pointerup',function(e){
+  if(stretchDrag){endStretch(e);return;}
   if(e.button===2){
     if(rightStart&&Math.abs(e.clientX-rightStart.x)+Math.abs(e.clientY-rightStart.y)<6&&selection.length>=2)showCtx(e);
     rightStart=null;return;
@@ -1818,6 +1904,7 @@ function renderProp(){
       '<div style="font-size:10px;color:#8a96a2;margin-bottom:6px">直接在本墙开洞并嵌入（当前 '+mounted+' 处门窗）</div>'+
       '<div class="quickrow" style="margin-top:0"><button id="pAddWin">＋ 窗</button><button id="pAddFwin">＋ 落地窗</button><button id="pAddDoor">＋ 门</button></div>'+
       '<div style="font-size:10px;color:#8a96a2;margin-top:6px">默认居中，嵌入后可用沿墙位置微调。</div>'+
+      '<div style="font-size:10px;color:#3f7fae;margin-top:8px;background:#eaf4fa;border:1px solid #cfe3ef;border-radius:6px;padding:6px 7px">提示：切到工具栏「↔ 拉伸」，选中本墙后拖动两端的蓝色圆点，可直接改墙长。</div>'+
       '</div></div>';
   }
   var colors=(isModel||isGroup)?'':'<div class="psec"><div class="sh">外观</div><div class="sc"><div class="swatches" id="pSw">'+SWATCH.map(function(c){return '<i data-c="'+c+'" style="background:'+c+'" class="'+(c.toLowerCase()===o.color.toLowerCase()?'on':'')+'"></i>';}).join('')+'</div></div></div>';
@@ -1902,18 +1989,24 @@ function renderProp(){
 
 /* ============ 工具条 ============ */
 function setTool(mode){
-  toolMode=mode;measureMode=(mode==='measure');drawMode=(mode==='draw');
-  ['btnMove','btnRotate','btnMeasure','btnDraw'].forEach(function(id){$('#'+id).classList.remove('on');});
+  toolMode=mode;measureMode=(mode==='measure');drawMode=(mode==='draw');stretchMode=(mode==='stretch');
+  ['btnMove','btnRotate','btnStretch','btnMeasure','btnDraw'].forEach(function(id){var el=$('#'+id);if(el)el.classList.remove('on');});
   $('#btnMove').classList.toggle('on',mode==='translate');$('#btnRotate').classList.toggle('on',mode==='rotate');
+  var bs=$('#btnStretch');if(bs)bs.classList.toggle('on',mode==='stretch');
   $('#btnMeasure').classList.toggle('on',mode==='measure');$('#btnDraw').classList.toggle('on',mode==='draw');
   tc.visible=(mode==='translate'||mode==='rotate');
+  tc.enabled=(mode!=='stretch');
   if(tc.visible){tc.setMode(mode==='rotate'?'rotate':'translate');if(selected)tc.attach(selected.mesh);}else tc.detach();
+  if(stretchMode){if(selected&&selected.shape==='wall')buildStretchHandles(selected);else clearStretchHandles();}
+  else clearStretchHandles();
   orbit.enabled=true;
   if(measureMode){clearMeasure();tip('测距：依次点地面取点，连成线段；切回移动退出',3000);}
   if(drawMode){clearDraw();tip('画线：依次点地面绘制折线；切回移动退出',3000);}
+  if(stretchMode)tip('端点拉伸：点选一面墙，拖动两端的蓝色圆点即可改长度',3500);
 }
 $('#btnMove').onclick=function(){setTool('translate');};
 $('#btnRotate').onclick=function(){setTool('rotate');};
+$('#btnStretch').onclick=function(){setTool('stretch');};
 $('#btnMeasure').onclick=function(){setTool('measure');};
 $('#btnDraw').onclick=function(){setTool('draw');};
 $('#btnSnap').onclick=function(){snapOn=!snapOn;this.classList.toggle('on',snapOn);tip(snapOn?'网格吸附：开（'+snapStep+'m）':'网格吸附：关');};
@@ -2200,6 +2293,7 @@ function loop(){requestAnimationFrame(loop);
     if(p>=1)camAnim=null;
   }
   orbit.update();
+  if(stretchMode&&tc.visible)tc.detach(); // 拉伸模式只用端点手柄，隐藏变换箭头
   var sig=camera.position.x.toFixed(2)+','+camera.position.y.toFixed(2)+','+camera.position.z.toFixed(2)+','+orbit.target.x.toFixed(2)+','+orbit.target.z.toFixed(2);
   if(sig!==_sig){_sig=sig;if(selected&&dimOn)drawDim(selected);updateCompass();}
   renderer.render(scene,camera);
