@@ -781,7 +781,7 @@ var cadGroup=new THREE.Group();scene.add(cadGroup);
 var objects=[], selected=null, selection=[], uid=1, groupNo=1;
 var toolMode='translate';
 var stretchMode=false;
-var snapOn=true, snapStep=0.5, dimOn=true, shadowOn=true, gridOn=true;
+var snapOn=true, snapStep=0.1, dimOn=true, shadowOn=true, gridOn=true;
 var noOverlapOn=true; // 放下物件时自动错开重叠
 var measureMode=false, measurePts=[], measureGroup=new THREE.Group();measureGroup.userData.tags=[];scene.add(measureGroup);
 var drawMode=false, drawPts=[], drawGroup=new THREE.Group();scene.add(drawGroup);
@@ -1388,11 +1388,11 @@ function buildStretchHandles(o){
   var axis=new THREE.Vector3(1,0,0).applyQuaternion(q);axis.y=0;
   if(axis.lengthSq()<1e-6)axis.set(1,0,0);axis.normalize();
   [-1,1].forEach(function(side){
-    // 蓝色实心大球（可点击命中体，醒目）
-    var h=new THREE.Mesh(new THREE.SphereGeometry(0.32,16,12),new THREE.MeshBasicMaterial({color:0x1a7fd0,depthTest:false,transparent:true,opacity:0.97}));
+    // 蓝色实心球（可点击命中体，尺寸收敛，够抓握即可）
+    var h=new THREE.Mesh(new THREE.SphereGeometry(0.17,16,12),new THREE.MeshBasicMaterial({color:0x1a7fd0,depthTest:false,transparent:true,opacity:0.97}));
     h.userData.stretchEnd=side;h.renderOrder=998;
-    // 白色高光小点（中心装饰，提升对比度）
-    var core=new THREE.Mesh(new THREE.SphereGeometry(0.13,14,10),new THREE.MeshBasicMaterial({color:0xffffff,depthTest:false}));
+    // 白色高光小点（中心装饰）
+    var core=new THREE.Mesh(new THREE.SphereGeometry(0.065,14,10),new THREE.MeshBasicMaterial({color:0xffffff,depthTest:false}));
     core.renderOrder=999;
     // 位置：墙高中部偏上，避免与顶部尺寸标签重叠；沿墙长方向略微外移，露出半个球体便于抓握
     var pos=new THREE.Vector3(o.x,0,o.z).addScaledVector(axis,side*(o.w/2+0.10));
@@ -2026,7 +2026,7 @@ $('#btnStretch').onclick=function(){setTool('stretch');};
 $('#btnMeasure').onclick=function(){setTool('measure');};
 $('#btnDraw').onclick=function(){setTool('draw');};
 $('#btnSnap').onclick=function(){snapOn=!snapOn;this.classList.toggle('on',snapOn);tip(snapOn?'网格吸附：开（'+snapStep+'m）':'网格吸附：关');};
-$('#snapStep').onchange=function(){snapStep=parseFloat(this.value)||0.5;tip('吸附间距：'+snapStep+' m');};
+$('#snapStep').onchange=function(){snapStep=parseFloat(this.value)||0.1;tip('吸附间距：'+snapStep+' m');};
 $('#btnNoOverlap').onclick=function(){noOverlapOn=!noOverlapOn;this.classList.toggle('on',noOverlapOn);tip(noOverlapOn?'防重叠：开（放下时自动错开）':'防重叠：关（可自由叠放）');};
 $('#btnDim').onclick=function(){dimOn=!dimOn;this.classList.toggle('on',dimOn);drawDim(selected);};
 $('#btnLabel').onclick=cycleLabelMode;
