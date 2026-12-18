@@ -171,9 +171,17 @@ header .topbtn.pri{ background:#3d6b8c; border-color:#5080a3; }
 
 /* 框选矩形 / 右键菜单 / 标签 / 提示 */
 .selbox{ position:absolute; border:1.5px dashed #31607f; background:#31607f1f; pointer-events:none; display:none; z-index:9; }
-.ctxmenu{ position:fixed; background:#fff; border:1px solid var(--line); border-radius:8px; box-shadow:0 8px 24px #1b273340; z-index:15; display:none; padding:4px; min-width:130px; }
-.ctxmenu div{ padding:8px 12px; font-size:12.5px; cursor:pointer; border-radius:5px; }
-.ctxmenu div:hover{ background:#eef3f7; }
+.ctxmenu{ position:fixed; background:#fff; border:1px solid var(--line); border-radius:8px; box-shadow:0 8px 24px #1b273340; z-index:35; display:none; padding:4px; min-width:168px; max-height:72vh; overflow-y:auto; }
+.ctxmenu .ci{ display:flex; align-items:center; justify-content:space-between; gap:22px; padding:8px 12px; font-size:12.5px; cursor:pointer; border-radius:5px; color:#3c4c5c; }
+.ctxmenu .ci:hover{ background:#eef3f7; }
+.ctxmenu .ci em{ font-style:normal; color:#a0adb9; font-size:10.5px; }
+.ctxmenu .ci.danger{ color:#b4564a; }
+.ctxmenu .ci.dis{ color:#c2ccd5; cursor:default; }
+.ctxmenu .ci.dis:hover{ background:transparent; }
+.ctxmenu .sep{ height:1px; background:#e8edf2; margin:4px 6px; padding:0; pointer-events:none; }
+.ctxmenu .hd{ font-size:10px; color:#9aa7b3; padding:5px 12px 2px; cursor:default; letter-spacing:.4px; }
+.ctxmenu .hd:hover{ background:transparent; }
+.measure-tag.prev{ opacity:.72; }
 .tipbar{ position:absolute; left:50%; top:14px; transform:translateX(-50%); background:#27384ae6; color:#fff; padding:8px 15px; border-radius:7px; font-size:12px; display:none; z-index:10; box-shadow:0 4px 14px #0003; }
 .measure-tag{ position:absolute; background:var(--accent); color:#fff; padding:3px 7px; border-radius:4px; font-size:11px; font-weight:600; pointer-events:none; transform:translate(-50%,-120%); }
 .dim-tag{ position:absolute; background:#31607fee; color:#fff; padding:3px 8px; border-radius:5px; font-size:11px; font-weight:600; letter-spacing:.2px; pointer-events:none; transform:translate(-50%,-50%); white-space:nowrap; box-shadow:0 1px 4px rgba(0,0,0,.18); }
@@ -221,28 +229,47 @@ header .ico{ font-size:13px; }
 /* 属性面板：分区卡片 + 对象头部 + 操作按钮 */
 .rpanel{ width:272px; }
 .rpanel .eyebrow{ font-size:8.5px; letter-spacing:1.3px; color:#aeb9c4; font-weight:700; }
-.objhero{ display:flex; align-items:center; gap:10px; padding:12px 14px 10px; border-bottom:1px solid #eef1f4; }
+.objhero{ display:flex; align-items:center; gap:10px; padding:12px 14px 10px; border-bottom:1px solid #eef1f4; background:#fff; }
 .objhero .badge{ width:38px; height:38px; border-radius:9px; display:flex; align-items:center; justify-content:center; color:#fff; font-size:12px; font-weight:800; flex:none; box-shadow:0 3px 8px #1b273326; }
 .objhero .meta{ flex:1; min-width:0; }
 .objhero .meta h2{ font-size:14px; font-weight:700; color:#26384a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .objhero .meta p{ font-size:10px; color:#98a3af; margin-top:2px; }
 .objhero .rf{ width:28px; height:28px; border-radius:7px; border:1px solid #dfe6ed; background:#f8fafc; cursor:pointer; color:#8592a0; font-size:14px; }
-.actrow{ display:grid; grid-template-columns:repeat(4,1fr); gap:5px; padding:10px 12px; border-bottom:1px solid #eef1f4; }
+.actrow{ display:grid; grid-template-columns:repeat(4,1fr); gap:5px; padding:10px 12px; margin-bottom:9px; background:#fff; border:1px solid #e7ecf1; border-radius:9px; box-shadow:0 1px 3px #1b27330a; }
 .actrow button{ border:1px solid #dfe6ed; background:#f8fafc; border-radius:7px; padding:7px 2px; font-size:10px; color:#5d6b7a; cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:2px; }
 .actrow button:hover{ background:#eef4f9; border-color:#bcd0e0; }
 .actrow button .ai{ font-size:14px; line-height:1; }
 .actrow button.del:hover{ background:#fdf0ee; border-color:#eccbc5; color:#b4665a; }
-.psec{ border-bottom:1px solid #eef1f4; }
-.psec .sh{ display:flex; align-items:center; justify-content:space-between; padding:9px 14px 4px; font-size:10px; font-weight:700; color:#8795a3; letter-spacing:.3px; }
-.psec .sh .u{ font-weight:500; color:#b3bdc7; font-size:9px; }
-.psec .sc{ padding:2px 14px 10px; }
+/* v33 卡片式属性面板：浅灰底 + 独立白色圆角卡片，参考专业布局设计器 */
+.rbody#rAttr{ background:#f4f6f9; }
+.rbody#rAttr .rhead{ background:#fff; }
+#propBody{ padding:9px 10px 14px; }
+.psec{ background:#fff; border:1px solid #e7ecf1; border-radius:9px; margin:0 0 9px; box-shadow:0 1px 3px #1b27330a; overflow:hidden; }
+.psec .sh{ display:flex; align-items:center; justify-content:space-between; padding:10px 12px 8px; font-size:11px; font-weight:700; color:#3c4d60; letter-spacing:.3px; border-bottom:1px solid #eef2f5; }
+.psec .sh::before{ content:''; width:3px; height:12px; border-radius:2px; background:var(--accent); margin-right:7px; }
+.psec .sh .u{ font-weight:500; color:#aab5c0; font-size:9.5px; }
+.psec .sc{ padding:9px 12px 12px; }
+/* 卡片内 label 在输入框上方 */
+.fldlab{ display:block; font-size:9.5px; color:#98a3af; margin-bottom:4px; }
+.psec .grid2>div .fldlab,.psec .grid3>div .fldlab{ display:block; }
 .psec .grid2 input,.psec .grid3 input,.psec .sc>input[type=text],.psec .sc>input[type=number],.psec .sc>select{ width:100%; border:1px solid #dce3ea; border-radius:6px; padding:6px 8px; font-size:12px; color:#334454; background:#fff; }
 .psec input:focus,.psec select:focus{ outline:none; border-color:#7fa5c4; box-shadow:0 0 0 3px #7fa5c422; }
 .quickrow{ display:flex; gap:4px; flex-wrap:wrap; padding:6px 14px 10px; }
 .quickrow button{ border:1px solid #d7e1ea; background:#f4f8fb; border-radius:5px; padding:5px 7px; font-size:10px; color:#4a6072; cursor:pointer; }
 .quickrow button:hover{ background:#e5eff7; border-color:#a8c3d8; }
 .swatches i{ width:19px; height:19px; }
-.meta-fld{ display:flex; align-items:center; gap:8px; padding:5px 14px; }
+/* v33 显示卡片：颜色行 / 滑块行 / 备注框 */
+.swatchrow{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.swatchrow .curcolor{ width:34px; height:26px; border-radius:6px; border:1px solid #d5dde4; flex:none; }
+.swatchrow .hexval{ font-size:10.5px; color:#6b7a89; font-family:monospace; flex:none; }
+.swatchrow .swatches{ margin-left:auto; }
+.rangeRow{ display:flex; align-items:center; gap:9px; }
+.rangeRow input[type=range]{ flex:1; min-width:0; accent-color:var(--accent); }
+.rangeRow .rv{ min-width:38px; text-align:right; font-size:11px; color:#5d6b7a; font-weight:600; }
+.notebox{ width:100%; border:1px solid #dce3ea; border-radius:6px; padding:8px; font-size:11.5px; min-height:52px; resize:vertical; font-family:inherit; color:#334454; }
+.notebox:focus{ outline:none; border-color:#7fa5c4; box-shadow:0 0 0 3px #7fa5c422; }
+.psec select{ width:100%; border:1px solid #dce3ea; border-radius:6px; padding:6px 8px; font-size:12px; color:#334454; background:#fff; }
+.meta-fld{ display:flex; align-items:center; gap:8px; padding:6px 12px; }
 .meta-fld label{ width:64px; flex:none; font-size:10.5px; color:#8a96a2; }
 .meta-fld input,.meta-fld select{ flex:1; min-width:0; border:1px solid #dce3ea; border-radius:6px; padding:5px 7px; font-size:11.5px; color:#334454; }
 .meta-fld textarea{ flex:1; border:1px solid #dce3ea; border-radius:6px; padding:5px 7px; font-size:11.5px; min-height:38px; resize:vertical; font-family:inherit; }
@@ -329,8 +356,11 @@ header .ico{ font-size:13px; }
           <div class="ghead" style="background:linear-gradient(135deg,#3a5566,#51707f)"><div class="gi">⌗</div><div><h3>模型导入</h3><p>CAD 底图 / GLB 设备模型</p></div></div>
           <div class="gbody">
             <div class="gen-mini" style="border-top:none;margin-top:0;padding-top:2px">导入 GLB / OBJ / STL 设备模型，或 DXF 平面图作底图。选择文件后自动解析生成，无需再点“生成”。</div>
+            <button class="gen-go" id="cardImportDwg" style="margin:9px 0 0;width:100%;background:linear-gradient(135deg,#c2185b,#8e2f6b);box-shadow:0 4px 12px #c2185b30">⚡ DWG 一键转底图</button>
+            <div class="gen-mini" style="margin-top:5px;padding-top:0;font-size:10px">选 .dwg 直接在浏览器内转成 DXF 并导入，无需再用 CAD 另存</div>
+            <div id="dwgStatus" style="display:none;margin-top:7px;padding:7px 9px;border-radius:6px;background:#fdf0f5;border:1px solid #f3c9db;font-size:11px;color:#a22459;line-height:1.5">正在加载转换器…</div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:9px"><button class="gen-go" id="cardImportModel" style="margin:0">⬆ 选择模型</button><button class="gen-go" id="cardImportDxf" style="margin:0;background:linear-gradient(135deg,#5a6f52,#728a63)">⬒ 选择CAD</button></div>
-            <div id="dropImport" style="margin-top:8px;padding:10px 8px;border:1px dashed #b9c8d4;border-radius:7px;text-align:center;font-size:11px;color:#7b8b99;background:#f7fafc;transition:.15s">也可把文件拖到这里<br><span style="font-size:10px;color:#9aa7b3">GLB / OBJ / STL / DXF</span></div>
+            <div id="dropImport" style="margin-top:8px;padding:10px 8px;border:1px dashed #b9c8d4;border-radius:7px;text-align:center;font-size:11px;color:#7b8b99;background:#f7fafc;transition:.15s">也可把文件拖到这里<br><span style="font-size:10px;color:#9aa7b3">GLB / OBJ / STL / DXF / DWG</span></div>
           </div>
         </div>
       </div>
@@ -403,7 +433,7 @@ header .ico{ font-size:13px; }
       <button id="btnDraw" title="画线">✎ 画线</button>
       <div class="sep"></div>
       <button id="btnSnap" class="on" title="网格吸附">⊕ 吸附</button>
-      <select id="snapStep" title="吸附间距"><option value="0.1">0.1 m</option><option value="0.25">0.25 m</option><option value="0.5" selected>0.5 m</option><option value="1">1 m</option></select>
+      <select id="snapStep" title="吸附间距"><option value="0.1" selected>0.1 m</option><option value="0.25">0.25 m</option><option value="0.5">0.5 m</option><option value="1">1 m</option></select>
       <button id="btnNoOverlap" class="on" title="放下物件时自动错开重叠（再点关闭）">▣ 防重叠</button>
       <div class="sep"></div>
       <button id="btnDim" class="on" title="尺寸标注">⇔ 标注</button>
@@ -416,14 +446,17 @@ header .ico{ font-size:13px; }
       <button id="btnGrid" title="网格" class="on">▦ 网格</button>
     </div>
 
-    <div class="hint" id="hint">左键点选/拖物件 · 空白拖动框选 · 中键或空格+左键旋转视角 · 右键平移 · 滚轮缩放 · <b>F 对焦 · R 旋转90° · Shift+R 旋转180°</b> · Shift 追加多选</div>
+    <div class="hint" id="hint">左键点选/拖物件 · 空白拖动框选 · <b>右键对象/空白出菜单（复制·建组·阵列·测距）</b> · 中键或空格+左键旋转 · 右键拖动平移 · 滚轮缩放 · Shift 追加多选 · <b>F 对焦 · R 旋转 · Ctrl+G 建组 · Ctrl+D 复制 · 方向键 0.1m 微调 · Esc 退出工具</b></div>
     <div class="compass" id="compass"><div class="ring"></div><span class="tick n">N</span><span class="tick s">S</span><span class="tick e">E</span><span class="tick w">W</span><div class="needle" id="needle"></div></div>
     <div class="selbox" id="selbox"></div>
     <div class="tipbar" id="tipbar"></div>
   </div>
 </div>
 
-<div class="ctxmenu" id="ctxmenu"><div id="ctxGroup">🔗 建组（选中对象）</div><div id="ctxCancel">取消</div></div>
+<div class="ctxmenu" id="ctxmenu"></div>
+
+<div class="modal" id="copyModal"><div class="box"><h2>复制 / 整组复制</h2><p id="copyDesc"></p><div class="row"><div><label>X 偏移（米）</label><input type="number" id="copyDx" step="0.1" value="1"></div><div><label>Z 偏移（米）</label><input type="number" id="copyDz" step="0.1" value="0"></div></div><label style="display:flex;gap:6px;align-items:center;font-size:11.5px;color:#5d6b7a;margin-bottom:6px"><input type="checkbox" id="copySnap" checked style="width:auto"> 偏移量按当前栅格（<span id="copyStep">0.1</span> m）吸附</label><div class="foot"><button id="copyCancel">取消</button><button class="pri" id="copyOk">确认复制</button></div></div></div>
+<div class="modal" id="arrayModal"><div class="box"><h2>阵列</h2><p id="arrayDesc"></p><div class="row"><div><label>列数（沿 X）</label><input type="number" id="arrNx" min="1" max="60" step="1" value="3"></div><div><label>行数（沿 Z）</label><input type="number" id="arrNz" min="1" max="60" step="1" value="1"></div><div><label>列间距 X（米）</label><input type="number" id="arrDx" min="0" step="0.1" value="2"></div><div><label>行间距 Z（米）</label><input type="number" id="arrDz" min="0" step="0.1" value="2"></div></div><div style="font-size:11.5px;color:#5d6b7a;margin-bottom:4px" id="arrayHint"></div><div class="foot"><button id="arrCancel">取消</button><button class="pri" id="arrOk">生成阵列</button></div></div></div>
 
 <div class="modal" id="modal"><div class="box"><h2 id="mTitle">方案数据</h2><p id="mDesc"></p><textarea id="mText" spellcheck="false"></textarea><div class="foot"><button id="mCancel">取消</button><button class="pri" id="mOk">确定</button></div></div></div>
 <div class="modal" id="nameModal"><div class="box"><h2 id="nameTitle">重命名</h2><p>名称会保存在当前浏览器的构件库中。</p><div class="row"><div><label>名称</label><input type="text" id="nameText"></div></div><div class="foot"><button id="nameCancel">取消</button><button class="pri" id="nameOk">确定</button></div></div></div>
@@ -444,6 +477,7 @@ header .ico{ font-size:13px; }
 <input type="file" id="modelIn" accept=".glb,.gltf,.obj,.stl,.step,.stp,.igs,.iges,.dwg,.dxf,application/octet-stream" style="display:none">
 <input type="file" id="libModelIn" accept=".glb,.gltf,.obj,.stl,application/octet-stream" style="display:none">
 <input type="file" id="dxfIn" accept=".dxf,.dwg,text/plain,application/octet-stream" style="display:none">
+<input type="file" id="dwgIn" accept=".dwg,application/octet-stream" style="display:none">
 <div class="toast" id="toast"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
@@ -1198,7 +1232,7 @@ function removeObject(o){
   scene.remove(o.mesh);disposeMesh(o.mesh);tc.detach();
   objects=objects.filter(function(x){return x!==o;});
   selection=selection.filter(function(x){return x!==o;});
-  if(selected===o){selected=null;clearDim();}
+  if(selected===o){selected=selection.length===1?selection[0]:null;if(selected&&!selected.locked)tc.attach(selected.mesh);clearDim();if(selected)drawDim(selected);}
   // 联动：删墙→挂着的门窗脱离（落回地面）；删门窗→刷新墙洞
   if(o.shape==='wall'){
     objects.forEach(function(w){if(isOpen(w)&&w.mount&&w.mount.wallId===o.id){w.mount=null;w.mesh.position.y=0;}});
@@ -1237,13 +1271,13 @@ function updateSelHighlight(){
 function clearSelection(){selection=[];selected=null;tc.detach();clearDim();clearSelHighlight();applyLabelVisibility();renderProp();renderObjList();if(stretchMode)clearStretchHandles();}
 function selectOne(o){
   if(!o){clearSelection();return;}
-  selection=[o];selected=o;tc.attach(o.mesh);drawDim(o);refreshSelHighlight();applyLabelVisibility();renderProp();renderObjList();
-  if(stretchMode){tc.detach();if(o.shape==='wall')buildStretchHandles(o);else clearStretchHandles();}
+  selection=[o];selected=o;tc.attach(o.mesh);tc.enabled=!o.locked;drawDim(o);refreshSelHighlight();applyLabelVisibility();renderProp();renderObjList();
+  if(stretchMode){tc.detach();if(o.shape==='wall'&&!o.locked)buildStretchHandles(o);else clearStretchHandles();}
 }
 function selectMany(arr,additive){
   if(!additive){selection=arr.slice();}
   else{arr.forEach(function(o){if(selection.indexOf(o)<0)selection.push(o);});}
-  if(selection.length===1){selected=selection[0];tc.attach(selected.mesh);drawDim(selected);}
+  if(selection.length===1){selected=selection[0];tc.attach(selected.mesh);tc.enabled=!selected.locked;drawDim(selected);}
   else{selected=null;tc.detach();clearDim();}
   refreshSelHighlight();applyLabelVisibility();renderProp();renderObjList();
 }
@@ -1455,7 +1489,7 @@ renderer.domElement.addEventListener('pointerdown',function(e){
     if(additive){
       var i=selection.indexOf(o);
       if(i>=0)selection.splice(i,1);else selection.push(o);
-      if(selection.length===1){selected=selection[0];tc.attach(selected.mesh);drawDim(selected);}
+      if(selection.length===1){selected=selection[0];tc.attach(selected.mesh);tc.enabled=!selected.locked;drawDim(selected);}
       else{selected=null;tc.detach();clearDim();}
       refreshSelHighlight();renderProp();renderObjList();
       return;
@@ -1475,6 +1509,7 @@ renderer.domElement.addEventListener('pointerdown',function(e){
 });
 window.addEventListener('pointermove',function(e){
   if(stretchDrag){onStretchMove(e);return;}
+  if(measureMode){updateMeasurePrev(e);renderer.domElement.style.cursor='crosshair';return;}
   if(objDrag){
     setMouseRay(e);
     if(!ray.ray.intersectPlane(dragPlane,dragHit))return;
@@ -1507,7 +1542,7 @@ window.addEventListener('pointermove',function(e){
 window.addEventListener('pointerup',function(e){
   if(stretchDrag){endStretch(e);return;}
   if(e.button===2){
-    if(rightStart&&Math.abs(e.clientX-rightStart.x)+Math.abs(e.clientY-rightStart.y)<6&&selection.length>=2)showCtx(e);
+    if(rightStart&&Math.abs(e.clientX-rightStart.x)+Math.abs(e.clientY-rightStart.y)<6)showCtx(e);
     rightStart=null;return;
   }
   if(objDrag){
@@ -1532,19 +1567,27 @@ window.addEventListener('pointerup',function(e){
 function boxSelect(a,b,additive){
   var r=renderer.domElement.getBoundingClientRect();
   var x1=Math.min(a.x,b.x)-r.left,x2=Math.max(a.x,b.x)-r.left,y1=Math.min(a.y,b.y)-r.top,y2=Math.max(a.y,b.y)-r.top;
-  var hits=[];
+  var hits=[],cc=new THREE.Vector3();
   objects.forEach(function(o){
+    if(o.visible===false)return;
     var bb=objectBox(o);if(!bb||bb.isEmpty())return;
-    var c=bb.getCenter(new THREE.Vector3()).project(camera);
-    var sx=(c.x+1)/2*r.width,sy=(-c.y+1)/2*r.height;
-    if(c.z<1&&sx>=x1&&sx<=x2&&sy>=y1&&sy<=y2)hits.push(o);
+    var minx=1e9,maxx=-1e9,miny=1e9,maxy=-1e9,ok=false;
+    for(var i=0;i<8;i++){
+      cc.set(i&1?bb.max.x:bb.min.x,i&2?bb.max.y:bb.min.y,i&4?bb.max.z:bb.min.z).project(camera);
+      if(cc.z>=1)continue;
+      var sx=(cc.x+1)/2*r.width,sy=(-cc.y+1)/2*r.height;
+      if(sx<minx)minx=sx;if(sx>maxx)maxx=sx;if(sy<miny)miny=sy;if(sy>maxy)maxy=sy;ok=true;
+    }
+    if(!ok)return;
+    // 屏幕包围矩形与框选矩形相交即选中（框碰到对象就算，不再要求中心点在框内）
+    if(maxx>=x1&&minx<=x2&&maxy>=y1&&miny<=y2)hits.push(o);
   });
   if(!additive)selection=[];
   hits.forEach(function(o){if(selection.indexOf(o)<0)selection.push(o);});
-  if(selection.length===1){selected=selection[0];tc.attach(selected.mesh);drawDim(selected);}
+  if(selection.length===1){selected=selection[0];tc.attach(selected.mesh);tc.enabled=!selected.locked;drawDim(selected);}
   else{selected=null;tc.detach();clearDim();}
-  refreshSelHighlight();renderProp();renderObjList();
-  tip(selection.length+' 个对象已选中'+(selection.length>1?'（右键可建组）':''));
+  refreshSelHighlight();applyLabelVisibility();renderProp();renderObjList();
+  tip(selection.length?'已选中 '+selection.length+' 个对象'+(selection.length>1?'（右键可建组 / 阵列）':''):'未框到对象');
 }
 function clickSelect(e,additive){
   var r=renderer.domElement.getBoundingClientRect();
@@ -1557,7 +1600,7 @@ function clickSelect(e,additive){
     if(o){
       if(additive){var i=selection.indexOf(o);if(i>=0)selection.splice(i,1);else selection.push(o);}
       else selection=[o];
-      if(selection.length===1){selected=selection[0];tc.attach(selected.mesh);drawDim(selected);}
+      if(selection.length===1){selected=selection[0];tc.attach(selected.mesh);tc.enabled=!selected.locked;drawDim(selected);}
       else{selected=null;tc.detach();clearDim();}
       renderProp();renderObjList();return;
     }
@@ -1565,25 +1608,200 @@ function clickSelect(e,additive){
   if(!additive)clearSelection();
 }
 function showCtx(e){
-  var m=$('#ctxmenu');m.style.display='block';
-  var x=Math.min(e.clientX,window.innerWidth-150),y=Math.min(e.clientY,window.innerHeight-90);
-  m.style.left=x+'px';m.style.top=y+'px';
+  var m=$('#ctxmenu');
+  var hit=pickObject(e);
+  if(hit&&selection.indexOf(hit)<0)selectOne(hit);
+  var items=[],single=(selection.length===1),sel=selected;
+  function add(t,k,fn,cls){items.push({t:t,k:k||'',fn:fn,cls:cls||''});}
+  if(selection.length){
+    if(single&&sel&&sel.group)add('解组','Ctrl+Shift+G',function(){ungroup(sel);});
+    if(selection.length>=2)add('建组','Ctrl+G',makeGroup);
+    add('复制并定位…','Ctrl+D',openCopyModal);
+    add('阵列…','',openArrayModal);
+    items.push({sep:true});
+    if(single&&sel){
+      add(sel.locked?'解锁':'锁定','',function(){toggleLock(sel);});
+      add(sel.visible===false?'显示对象':'隐藏对象','',function(){toggleVisible(sel);});
+      add('聚焦','F',function(){focusOn(sel);});
+      items.push({sep:true});
+    }
+    add('删除'+(selection.length>1?'所选 '+selection.length+' 个':''),'Delete',function(){selection.slice().forEach(removeObject);},'danger');
+  }else{
+    add('全部适配','F',function(){viewScene('focus');});
+    add('保存方案','',function(){$('#btnSave').click();});
+    add('导出图片','',function(){$('#btnPng').click();});
+  }
+  m.innerHTML=items.map(function(it,i){
+    if(it.sep)return '<div class="sep"></div>';
+    return '<div class="ci '+it.cls+'" data-i="'+i+'"><span>'+it.t+'</span><em>'+it.k+'</em></div>';
+  }).join('');
+  m.querySelectorAll('.ci').forEach(function(el){
+    el.onclick=function(){var it=items[+el.getAttribute('data-i')];m.style.display='none';if(it&&it.fn)it.fn();};
+  });
+  m.style.display='block';
+  var r=m.getBoundingClientRect();
+  m.style.left=Math.max(6,Math.min(e.clientX,window.innerWidth-r.width-8))+'px';
+  m.style.top=Math.max(6,Math.min(e.clientY,window.innerHeight-r.height-8))+'px';
 }
-$('#ctxCancel').onclick=function(){$('#ctxmenu').style.display='none';};
 document.addEventListener('pointerdown',function(e){if(!e.target.closest('#ctxmenu'))$('#ctxmenu').style.display='none';});
-$('#ctxGroup').onclick=function(){$('#ctxmenu').style.display='none';makeGroup();};
+document.addEventListener('contextmenu',function(e){if(e.target&&e.target.closest&&e.target.closest('#viewport'))e.preventDefault();});
+
+/* ---------- v37 建组 / 解组 / 复制 / 阵列 ---------- */
+function buildGroupRoot(childCfg,ry){
+  var grp=new THREE.Group();
+  (childCfg||[]).forEach(function(ch){
+    if(ch.type==='model'&&ch.modelData)return;
+    var stub={w:ch.w||1,d:ch.d||1,h:ch.h||1,color:ch.color,id:-1};
+    var m=ch.shape==='wall'?buildWallMesh(stub):buildShape(ch.shape||'box',stub.w,stub.d,stub.h,ch.color);
+    m.position.set(ch.x||0,ch.y||0,ch.z||0);m.rotation.y=ch.ry||0;
+    m.traverse(function(n){if(n.isMesh&&!n.userData.isGlass){n.castShadow=true;n.receiveShadow=true;}});
+    grp.add(m);
+  });
+  grp.rotation.y=ry||0;return grp;
+}
 function makeGroup(){
-  if(selection.length<2){toast('请先框选多个对象');return;}
+  if(selection.length<2){toast('请先框选或按住 Shift 多选至少 2 个对象');return;}
+  if(selection.some(function(o){return o.group;})){toast('组合不能嵌套建组，请先解组');return;}
+  if(selection.some(function(o){return o.locked;})){toast('选中对象中有锁定对象，请先解锁');return;}
   var grp=new THREE.Group(),center=new THREE.Vector3();
   selection.forEach(function(o){var bb=objectBox(o);if(bb)center.add(bb.getCenter(new THREE.Vector3()));});
   center.divideScalar(selection.length);center.y=0;
-  var childCfg=selection.map(function(o){return{name:o.name,type:o.type,shape:o.shape,g:o.g,w:o.w,d:o.d,h:o.h,color:o.color,x:o.x-center.x,z:o.z-center.z,ry:o.ry,modelData:o.modelData,modelFmt:o.modelFmt};});
+  var minx=1e9,maxx=-1e9,minz=1e9,maxz=-1e9,maxh=0;
+  var childCfg=selection.map(function(o){
+    var lx=+(o.x-center.x).toFixed(3),lz=+(o.z-center.z).toFixed(3);
+    minx=Math.min(minx,lx-o.w/2);maxx=Math.max(maxx,lx+o.w/2);
+    minz=Math.min(minz,lz-o.d/2);maxz=Math.max(maxz,lz+o.d/2);maxh=Math.max(maxh,o.h+(o.mesh.position.y||0));
+    return{name:o.name,type:o.type,shape:o.shape,g:o.g,w:o.w,d:o.d,h:o.h,color:o.color,x:lx,y:+(o.mesh.position.y||0).toFixed(3),z:lz,ry:o.ry,opacity:o.opacity,meta:o.meta?JSON.parse(JSON.stringify(o.meta)):undefined};
+  });
   var childIds=selection.map(function(o){return o.id;});
-  selection.forEach(function(o){o.mesh.position.sub(center);grp.add(o.mesh);});
+  selection.forEach(function(o){
+    o.mesh.position.sub(center);grp.add(o.mesh);
+    // 子件不再带 id，点击子件会向上找到组合本体（修复：之前点组内构件选不中）
+    o.mesh.traverse(function(n){if(n.userData&&n.userData.id!==undefined)delete n.userData.id;});
+  });
   grp.position.copy(center);scene.add(grp);
-  objects=objects.filter(function(o){return childIds.indexOf(o)<0;});
-  var go=addObject({id:uid++,name:'组合 '+groupNo++,type:'group',root:grp,x:center.x,z:center.z,color:'#6f8fb0',childCfg:childCfg});
-  selectOne(go);toast('已建组：'+childIds.length+' 个对象');
+  objects=objects.filter(function(o){return childIds.indexOf(o.id)<0;});
+  var go=addObject({id:uid++,name:'组合 '+groupNo++,type:'group',root:grp,x:center.x,z:center.z,color:'#6f8fb0',childCfg:childCfg,w:+(maxx-minx).toFixed(2),d:+(maxz-minz).toFixed(2),h:+maxh.toFixed(2)});
+  selectOne(go);toast('已建组：'+childIds.length+' 个对象（点击组内任一构件即整体选中）');
+}
+function ungroup(o){
+  if(!o||!o.group||!o.childCfg){toast('请先选中一个组合');return;}
+  var cos=Math.cos(o.ry||0),sin=Math.sin(o.ry||0),gx=o.x,gz=o.z,made=[];
+  histLock=true;
+  o.childCfg.forEach(function(ch){
+    var lx=ch.x||0,lz=ch.z||0;
+    var wx=+(gx+lx*cos+lz*sin).toFixed(3),wz=+(gz-lx*sin+lz*cos).toFixed(3);
+    var no=addObject({id:uid++,name:ch.name,type:ch.type,shape:ch.shape||'box',g:ch.g,w:ch.w,d:ch.d,h:ch.h,color:ch.color,x:wx,z:wz,ry:+((ch.ry||0)+(o.ry||0)).toFixed(6)});
+    if(ch.y)no.mesh.position.y=ch.y;
+    if(ch.opacity!==undefined&&ch.opacity<1){no.opacity=ch.opacity;no.mesh.traverse(function(n){if(n.isMesh&&n.material&&!n.userData.isGlass){n.material.transparent=true;n.material.opacity=ch.opacity;}});}
+    if(ch.meta)no.meta=JSON.parse(JSON.stringify(ch.meta));
+    made.push(no);
+  });
+  removeObject(o);
+  histLock=false;
+  selectMany(made);renderObjList();updateStats();pushHistory();
+  toast('已解组：拆出 '+made.length+' 个对象');
+}
+function cloneGroupAt(o,x,z,collect){
+  var cfg=JSON.parse(JSON.stringify(o.childCfg||[]));
+  var grp=buildGroupRoot(cfg,o.ry||0);
+  grp.position.set(x,0,z);
+  scene.add(grp);
+  var go=addObject({id:uid++,name:o.name,type:'group',root:grp,x:x,z:z,ry:o.ry||0,color:o.color||'#6f8fb0',childCfg:cfg,w:o.w,d:o.d,h:o.h});
+  if(o.opacity!==undefined&&o.opacity<1){go.opacity=o.opacity;go.mesh.traverse(function(n){if(n.isMesh&&n.material&&!n.userData.isGlass){n.material.transparent=true;n.material.opacity=o.opacity;}});}
+  if(collect)collect.push(go);
+  return go;
+}
+// 复制单个对象到 (x,z)；不选中，由调用方统一选中
+function duplicateObject(o,x,z,collect){
+  if(o.group&&o.childCfg){return cloneGroupAt(o,x,z,collect);}
+  if(o.modelData){
+    importModelFromData(o.modelData,o.modelFmt,o.name,x,z,o.ry,function(no){
+      if(o.opacity!==undefined&&o.opacity<1){no.opacity=o.opacity;no.mesh.traverse(function(n){if(n.isMesh&&n.material&&!n.userData.isGlass){n.material.transparent=true;n.material.opacity=o.opacity;}});}
+      if(o.meta)no.meta=JSON.parse(JSON.stringify(o.meta));
+      if(collect)collect.push(no);
+    });
+    return null;
+  }
+  var no=addObject({id:uid++,name:o.name,type:o.type,shape:o.shape,g:o.g,w:o.w,d:o.d,h:o.h,color:o.color,x:x,z:z,ry:o.ry});
+  var y=o.mesh.position.y||0;
+  if(y)no.mesh.position.y=y;
+  if(o.opacity!==undefined&&o.opacity<1){no.opacity=o.opacity;no.mesh.traverse(function(n){if(n.isMesh&&n.material&&!n.userData.isGlass){n.material.transparent=true;n.material.opacity=o.opacity;}});}
+  if(o.meta)no.meta=JSON.parse(JSON.stringify(o.meta));
+  if(o.showName===false)no.showName=false;
+  if(collect)collect.push(no);
+  return no;
+}
+var copyLast={dx:1,dz:0},arrayCfg={nx:3,nz:1,dx:2,dz:2};
+function openCopyModal(){
+  if(!selection.length){toast('请先选中要复制的对象');return;}
+  if(selection.some(function(o){return o.locked;})){toast('选中对象中有锁定对象，请先解锁');return;}
+  var isGrp=selection.length===1&&selected&&selected.group;
+  $('#copyDesc').textContent=isGrp?'整组复制：组内相对位置与组内关系保持不变，按偏移复制为新组。':(selection.length>1?'整组复制：'+selection.length+' 个对象作为整体按偏移复制，相对位置不变。':'按 X / Z 偏移复制所选对象，新副本会自动选中。');
+  $('#copyDx').value=copyLast.dx;$('#copyDz').value=copyLast.dz;$('#copyStep').textContent=snapStep;
+  $('#copyModal').style.display='flex';setTimeout(function(){var el=$('#copyDx');if(el){el.focus();el.select();}},40);
+}
+function doCopyOffset(){
+  var dx=parseFloat($('#copyDx').value)||0,dz=parseFloat($('#copyDz').value)||0;
+  if($('#copySnap').checked){dx=Math.round(dx/snapStep)*snapStep;dz=Math.round(dz/snapStep)*snapStep;}
+  dx=+dx.toFixed(3);dz=+dz.toFixed(3);
+  if(dx===0&&dz===0){toast('偏移量不能为 0');return;}
+  $('#copyModal').style.display='none';copyLast={dx:dx,dz:dz};
+  var base=selection.slice(),made=[];
+  histLock=true;
+  base.forEach(function(o){duplicateObject(o,+(o.x+dx).toFixed(3),+(o.z+dz).toFixed(3),made);});
+  histLock=false;
+  if(made.length)selectMany(made);
+  renderObjList();updateStats();pushHistory();
+  tip('已复制 '+base.length+' 个对象（偏移 X '+dx+' / Z '+dz+' m）');
+}
+function openArrayModal(){
+  if(!selection.length){toast('请先选中要阵列的对象');return;}
+  if(selection.some(function(o){return o.locked;})){toast('选中对象中有锁定对象，请先解锁');return;}
+  $('#arrayDesc').textContent=selection.length===1&&selected&&selected.group?'以当前组合为源，按「列数×行数」复制成矩形阵列（含原位，共 列×行 份）。':'以当前选中内容为源，按「列数×行数」复制成矩形阵列（含原位，共 列×行 份）。';
+  $('#arrNx').value=arrayCfg.nx;$('#arrNz').value=arrayCfg.nz;$('#arrDx').value=arrayCfg.dx;$('#arrDz').value=arrayCfg.dz;
+  updateArrayHint();$('#arrayModal').style.display='flex';
+}
+function readArrayCfg(){
+  var nx=Math.max(1,Math.min(60,Math.round(parseFloat($('#arrNx').value)||1)));
+  var nz=Math.max(1,Math.min(60,Math.round(parseFloat($('#arrNz').value)||1)));
+  var dx=Math.max(0,parseFloat($('#arrDx').value)||0),dz=Math.max(0,parseFloat($('#arrDz').value)||0);
+  return {nx:nx,nz:nz,dx:dx,dz:dz};
+}
+function updateArrayHint(){
+  var c=readArrayCfg();$('#arrayHint').textContent='将新增 '+(c.nx*c.nz-1)*selection.length+' 个副本，共 '+c.nx+' 列 × '+c.nz+' 行（含原位）';
+}
+['arrNx','arrNz','arrDx','arrDz'].forEach(function(id){var el=$('#'+id);if(el)el.addEventListener('input',updateArrayHint);});
+function doArray(){
+  var c=readArrayCfg();
+  if(c.nx===1&&c.nz===1){toast('列数与行数至少有一个大于 1');return;}
+  if(c.nx>1&&c.dx<=0){toast('列间距必须大于 0');return;}
+  if(c.nz>1&&c.dz<=0){toast('行间距必须大于 0');return;}
+  $('#arrayModal').style.display='none';arrayCfg=c;
+  var base=selection.slice(),made=[];
+  histLock=true;
+  for(var i=0;i<c.nx;i++)for(var j=0;j<c.nz;j++){
+    if(i===0&&j===0)continue;
+    base.forEach(function(o){duplicateObject(o,+(o.x+i*c.dx).toFixed(3),+(o.z+j*c.dz).toFixed(3),made);});
+  }
+  histLock=false;
+  if(made.length)selectMany(made);
+  renderObjList();updateStats();pushHistory();
+  toast('已生成阵列：新增 '+made.length+' 个对象（'+c.nx+' 列 × '+c.nz+' 行）');
+}
+function toggleLock(o){o.locked=!o.locked;if(o.locked)tc.detach();else if(selection.length===1)tc.attach(o.mesh);if(selected===o)tc.enabled=!o.locked;renderProp();pushHistory();tip(o.locked?'已锁定：不可拖动':'已解锁');}
+function toggleVisible(o){o.visible=(o.visible===false);o.mesh.visible=o.visible;if(o.visible!==false)updateSelHighlight();renderProp();renderSceneTree();pushHistory();tip(o.visible===false?'已隐藏对象':'已显示对象');}
+function nudgeSelection(dx,dz){
+  if(!selection.length)return;
+  selection.forEach(function(o){
+    if(o.locked)return;
+    o.x=+(o.x+dx).toFixed(3);o.z=+(o.z+dz).toFixed(3);
+    o.mesh.position.x=o.x;o.mesh.position.z=o.z;
+    if(o.shape==='wall')onWallMoved(o);else if(isOpen(o))autoSnapOpen(o,2.2);
+  });
+  updateSelHighlight();
+  if(selection.length===1&&selected){if($('#pX'))$('#pX').value=selected.x;if($('#pZ'))$('#pZ').value=selected.z;}
+  if(selected&&dimOn)drawDim(selected);pushHistorySoon();
 }
 
 /* ============ 左侧面板 / 构件库 / 场景树 ============ */
@@ -1870,10 +2088,17 @@ function renderProp(){
     a.innerHTML='<div class="emptyprop"><span class="ic">◇</span>未选中对象<br>点选场景中的物件，或从左侧构件库添加</div>';
     return;
   }
-  if(selection.length>1){
+  if(selection.length>1||!selected){
     $('#propTitle').textContent='已选 '+selection.length+' 个对象';
-    a.innerHTML='<div class="fld" style="color:#8a96a2;line-height:1.8;font-size:12px">已框选多个对象。<br>· 右键 → 建组，可整体移动/旋转<br>· 按住 Shift/Ctrl 点击可增减选择</div><div class="btnrow"><button id="pGroup">🔗 建组</button><button id="pDelMany" class="del">删除所选</button></div>';
-    $('#pGroup').onclick=makeGroup;$('#pDelMany').onclick=function(){selection.slice().forEach(removeObject);};return;
+    a.innerHTML='<div class="psec"><div class="sh">批量操作 <span class="u">'+selection.length+' 个对象</span></div><div class="sc">'+
+      '<div style="font-size:11.5px;color:#8a96a2;line-height:1.7;margin-bottom:8px">Shift / Ctrl 点击可增减选择；拖动任一选中对象即整体移动。</div>'+
+      '<div class="btnrow" style="padding:0;display:grid;grid-template-columns:1fr 1fr;gap:6px">'+
+      '<button id="pGroup">🔗 建组</button><button id="pCopyMany">⧉ 复制并定位</button>'+
+      '<button id="pArray">▦ 阵列</button><button id="pDelMany" class="del">🗑 删除所选</button></div>'+
+      '<div style="font-size:10.5px;color:#a3adb8;margin-top:8px">建组后点击组内任一构件即整体选中；Ctrl+G 建组，右键有更多操作。</div>'+
+      '</div></div>';
+    $('#pGroup').onclick=makeGroup;$('#pCopyMany').onclick=openCopyModal;$('#pArray').onclick=openArrayModal;
+    $('#pDelMany').onclick=function(){selection.slice().forEach(removeObject);};return;
   }
   var o=selected,isModel=!!o.modelData,isGroup=!!o.group;
   $('#propTitle').textContent=o.name;
@@ -1886,7 +2111,10 @@ function renderProp(){
   var szHtml=isModel
     ?'<div style="font-size:11px;color:#8a96a2;line-height:1.7">导入模型尺寸自动测得：<b style="color:#4a5a6a">'+o.w.toFixed(2)+' × '+o.d.toFixed(2)+' × '+o.h.toFixed(2)+' m</b></div>'
     :isGroup
-    ?'<div style="font-size:11px;color:#8a96a2">组合对象 · '+o.childCfg.length+' 个子件（整体移动/旋转）</div>'
+    ?'<div style="font-size:11px;color:#8a96a2;margin-bottom:8px">组合对象 · '+o.childCfg.length+' 个子件（点击组内任一构件即整体选中，可整体移动/旋转）</div>'+
+      '<div class="btnrow" style="padding:0;display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px">'+
+      '<button id="pUngroup">解组</button><button id="pCloneGroup">⧉ 整组复制</button><button id="pArray">▦ 阵列</button></div>'+
+      '<div style="font-size:10px;color:#a3adb8;margin-top:7px">整组复制 / 阵列 会让组内相对位置保持不变；解组后恢复为独立对象。</div>'
     :'<div class="grid3"><div><span class="fldlab">长 X</span><input type="number" id="pW" step="0.1" value="'+o.w+'" title="长 X"></div><div><span class="fldlab">宽 Z</span><input type="number" id="pD" step="0.1" value="'+o.d+'" title="宽 Z"></div><div><span class="fldlab">高 Y</span><input type="number" id="pH" step="0.1" value="'+o.h+'" title="高 Y"></div></div>'+
       '<div style="font-size:10px;color:#a3adb8;margin-top:7px">占地约 <b style="color:#5d6b7a">'+areaM+' m²</b></div>';
   var winExtra='';
@@ -1952,6 +2180,11 @@ function renderProp(){
     '<div class="rnote">左键按住物件直接拖动；Shift/Ctrl 多选。锁定后不可移动。</div>';
   // v10 新增控件绑定
   $('#pFocus').onclick=function(){focusOn(o);};
+  if(isGroup){
+    var pug=$('#pUngroup');if(pug)pug.onclick=function(){ungroup(o);};
+    var pcg=$('#pCloneGroup');if(pcg)pcg.onclick=openCopyModal;
+    var par=$('#pArray');if(par)par.onclick=openArrayModal;
+  }
   $('#pVisible').onclick=function(){o.visible=(o.visible===false);o.mesh.visible=o.visible;if(o.group){/* group mesh 同理 */}this.querySelector('.ai').textContent=o.visible?'◉':'◌';pushHistory();};
   function setRot(deg){o.ry=deg*Math.PI/180;o.mesh.rotation.y=o.ry;var inp=$('#pR');if(inp)inp.value=Math.round(deg);if(isOpen(o))onWindowMoved(o);else if(o.shape==='wall'){onWallMoved(o);refreshWallHoles(o);}pushHistory();}
   var curDeg=Math.round(o.ry*180/Math.PI);
@@ -1995,11 +2228,7 @@ function renderProp(){
     var af=$('#pAddFwin');if(af)af.onclick=function(){addOpeningOnWall(o,'floorwin',0);};
     var ad=$('#pAddDoor');if(ad)ad.onclick=function(){addOpeningOnWall(o,'door',0);};
   }
-  $('#pCopy').onclick=function(){
-    if(isModel){importModelFromData(o.modelData,o.modelFmt,o.name+'-副本',o.x+2,o.z+2,o.ry);}
-    else if(isGroup){toast('组合暂不支持复制');}
-    else{selectOne(addObject({id:uid++,name:o.name,type:'shape',shape:o.shape,w:o.w,d:o.d,h:o.h,color:o.color,g:o.g,x:o.x+2,z:o.z+2,ry:o.ry}));}
-  };
+  $('#pCopy').onclick=function(){openCopyModal();};
   $('#pDel').onclick=function(){removeObject(o);};
 }
 
@@ -2011,13 +2240,14 @@ function setTool(mode){
   var bs=$('#btnStretch');if(bs)bs.classList.toggle('on',mode==='stretch');
   $('#btnMeasure').classList.toggle('on',mode==='measure');$('#btnDraw').classList.toggle('on',mode==='draw');
   tc.visible=(mode==='translate'||mode==='rotate');
-  tc.enabled=(mode!=='stretch');
+  tc.enabled=(mode!=='stretch')&&!(selected&&selected.locked);
   if(tc.visible){tc.setMode(mode==='rotate'?'rotate':'translate');if(selected)tc.attach(selected.mesh);}else tc.detach();
   if(stretchMode){if(selected&&selected.shape==='wall')buildStretchHandles(selected);else clearStretchHandles();}
   else clearStretchHandles();
   orbit.enabled=true;
-  if(measureMode){clearMeasure();tip('测距：依次点地面取点，连成线段；切回移动退出',3000);}
-  if(drawMode){clearDraw();tip('画线：依次点地面绘制折线；切回移动退出',3000);}
+  if(measureMode){clearMeasure();tip('测距：依次点击地面或构件表面取点，自动量出三维距离；Esc / Enter 退出',3200);}
+  else if(typeof clearMeasurePrev==='function')clearMeasurePrev();
+  if(drawMode){clearDraw();tip('画线：依次点击地面或构件表面绘制折线；Esc / Enter 结束',3000);}
   if(stretchMode)tip('端点拉伸：点选一面墙，拖动两端的蓝色圆点即可改长度',3500);
 }
 $('#btnMove').onclick=function(){setTool('translate');};
@@ -2047,30 +2277,78 @@ $('#btnSide').onclick=function(){viewScene('side');};
 $('#btnQuick90').onclick=function(){rotateSelection(90);};
 $('#btnQuick180').onclick=function(){rotateSelection(180);};
 
-/* ============ 测距 / 画线 ============ */
+/* ============ 测距 / 画线（v37：可吸附构件表面 + 实时预览 + 标签跟随视角） ============ */
+var measurePrev=null,measurePrevTag=null,measureTags=[];
 function groundPoint(e){
-  var r=renderer.domElement.getBoundingClientRect();mouse.x=((e.clientX-r.left)/r.width)*2-1;mouse.y=-((e.clientY-r.top)/r.height)*2+1;
-  ray.setFromCamera(mouse,camera);var hit=ray.intersectObject(floor,false);return hit.length?hit[0].point.clone():null;
+  setMouseRay(e);
+  var meshes=[];objects.forEach(function(o){if(o.visible!==false&&o.mesh)meshes.push(o.mesh);});
+  var hits=meshes.length?ray.intersectObjects(meshes,true):[];
+  for(var i=0;i<hits.length;i++){
+    if(hits[i].object&&hits[i].object.isSprite)continue;   // 跳过名称标签，避免吸到半空
+    if(hits[i].distance<180)return hits[i].point.clone();
+    break;
+  }
+  var p=new THREE.Vector3();
+  if(ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),p))return p;
+  return null;
 }
 renderer.domElement.addEventListener('click',function(e){
   if(e.button!==0)return;
   var p;
-  if(measureMode){p=groundPoint(e);if(p){p.y=0.05;addMeasurePoint(p);}}
-  else if(drawMode){p=groundPoint(e);if(p){p.y=0.05;addDrawPoint(p);}}
+  if(measureMode){p=groundPoint(e);if(p)addMeasurePoint(p);}
+  else if(drawMode){p=groundPoint(e);if(p)addDrawPoint(p);}
 });
 function addMeasurePoint(p){
   measurePts.push(p);
-  var ball=new THREE.Mesh(new THREE.SphereGeometry(0.12,12,12),new THREE.MeshBasicMaterial({color:'#d98b5f'}));ball.position.copy(p);measureGroup.add(ball);
+  var ball=new THREE.Mesh(new THREE.SphereGeometry(0.09,12,12),new THREE.MeshBasicMaterial({color:'#d98b5f'}));ball.position.copy(p);measureGroup.add(ball);
   if(measurePts.length>=2){
     var a=measurePts[measurePts.length-2],b=measurePts[measurePts.length-1];
     measureGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([a,b]),new THREE.LineBasicMaterial({color:'#d98b5f'})));
-    var d=a.distanceTo(b),mid=a.clone().add(b).multiplyScalar(0.5),r=renderer.domElement.getBoundingClientRect();
-    var tag=document.createElement('div');tag.className='measure-tag';tag.textContent=d.toFixed(2)+' m';var v=mid.clone().project(camera);
-    tag.style.left=((v.x+1)/2*r.width)+'px';tag.style.top=((-v.y+1)/2*r.height)+'px';vp.appendChild(tag);measureGroup.userData.tags.push(tag);
+    var d=a.distanceTo(b),mid=a.clone().add(b).multiplyScalar(0.5);
+    var tag=document.createElement('div');tag.className='measure-tag';tag.textContent=d.toFixed(2)+' m';vp.appendChild(tag);
+    measureTags.push({el:tag,pos:mid});
+    measureGroup.userData.tags=measureTags.map(function(t){return t.el;});
     measurePts=[p];
+    clearMeasurePrev();projectMeasureTags();
+    tip('距离 '+d.toFixed(2)+' m（继续点击可接着量，Esc 退出）',1800);
+  }else{
+    tip('已取起点，点击下一点完成测距（可点构件表面，Esc 退出）',1800);
   }
 }
-function clearMeasure(){while(measureGroup.children.length){var c=measureGroup.children[0];measureGroup.remove(c);if(c.geometry)c.geometry.dispose();}(measureGroup.userData.tags||[]).forEach(function(t){t.remove();});measureGroup.userData.tags=[];measurePts=[];}
+function projectMeasureTags(){
+  var r=renderer.domElement.getBoundingClientRect();
+  measureTags.forEach(function(t){
+    var v=t.pos.clone().project(camera);
+    if(v.z>=1){t.el.style.display='none';return;}
+    t.el.style.display='block';
+    t.el.style.left=((v.x+1)/2*r.width)+'px';t.el.style.top=((-v.y+1)/2*r.height)+'px';
+  });
+}
+function clearMeasurePrev(){
+  if(measurePrev){measureGroup.remove(measurePrev);if(measurePrev.geometry)measurePrev.geometry.dispose();if(measurePrev.material)measurePrev.material.dispose();measurePrev=null;}
+  if(measurePrevTag){measurePrevTag.remove();measurePrevTag=null;}
+}
+function updateMeasurePrev(e){
+  if(!measureMode||!measurePts.length){clearMeasurePrev();return;}
+  var hp=groundPoint(e);if(!hp){clearMeasurePrev();return;}
+  var last=measurePts[measurePts.length-1];
+  if(!measurePrev){
+    measurePrev=new THREE.Line(new THREE.BufferGeometry().setFromPoints([last.clone(),hp.clone()]),new THREE.LineDashedMaterial({color:0x2f8fd8,dashSize:0.18,gapSize:0.1,transparent:true,opacity:0.85}));
+    measurePrev.frustumCulled=false;measureGroup.add(measurePrev);
+  }
+  measurePrev.geometry.setFromPoints([last,hp]);measurePrev.computeLineDistances();measurePrev.visible=true;
+  if(!measurePrevTag){measurePrevTag=document.createElement('div');measurePrevTag.className='measure-tag prev';vp.appendChild(measurePrevTag);}
+  measurePrevTag.style.display='block';measurePrevTag.textContent=last.distanceTo(hp).toFixed(2)+' m';
+  var mid=last.clone().add(hp).multiplyScalar(0.5),v=mid.project(camera),r=renderer.domElement.getBoundingClientRect();
+  measurePrevTag._pos=mid;
+  measurePrevTag.style.left=((v.x+1)/2*r.width)+'px';measurePrevTag.style.top=((-v.y+1)/2*r.height)+'px';
+}
+function clearMeasure(){
+  while(measureGroup.children.length){var c=measureGroup.children[0];measureGroup.remove(c);if(c.geometry)c.geometry.dispose();if(c.material&&c.material.dispose)c.material.dispose();}
+  if(measurePrevTag){measurePrevTag.remove();measurePrevTag=null;}
+  measurePrev=null;
+  measureTags.forEach(function(t){t.el.remove();});measureTags=[];measureGroup.userData.tags=[];measurePts=[];
+}
 function addDrawPoint(p){
   drawPts.push(p);var ball=new THREE.Mesh(new THREE.SphereGeometry(0.09,10,10),new THREE.MeshBasicMaterial({color:'#31607f'}));ball.position.copy(p);drawGroup.add(ball);
   if(drawPts.length>=2){var a=drawPts[drawPts.length-2],b=drawPts[drawPts.length-1];drawGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([a,b]),new THREE.LineBasicMaterial({color:'#31607f'})));}
@@ -2405,7 +2683,7 @@ function openModal(title,desc,text,ok){$('#mTitle').textContent=title;$('#mDesc'
 $('#btnSave').onclick=function(){
   var s=serialize();try{localStorage.setItem('layout_autosave_v4',s);}catch(e){toast('本地自动保存失败（模型太大），请用下载文件');}
   openModal('保存方案','复制文本存记事本，或点“下载文件”存成 .json；下次“打开”即可恢复。',s,function(){return true;});
-  var foot=$('.modal .foot');if(!$('#mDown')){var b=document.createElement('button');b.id='mDown';b.textContent='下载文件';foot.insertBefore(b,$('#mCancel'));b.onclick=function(){dl(new Blob([s],{type:'application/json'}),'布局方案-'+stamp()+'.json');};}
+  var foot=$('#modal .foot');if(!$('#mDown')){var b=document.createElement('button');b.id='mDown';b.textContent='下载文件';foot.insertBefore(b,$('#mCancel'));b.onclick=function(){dl(new Blob([s],{type:'application/json'}),'布局方案-'+stamp()+'.json');};}
 };
 $('#btnLoad').onclick=function(){$('#fileIn').value='';$('#fileIn').click();};
 $('#fileIn').onchange=function(){var f=this.files[0];if(!f)return;var rd=new FileReader();rd.onload=function(){try{loadData(JSON.parse(rd.result));toast('方案已载入');}catch(e){alert('文件解析失败：'+e.message);}};rd.readAsText(f);};
@@ -2431,19 +2709,24 @@ function loadData(data){
   if(!histLock){histStack=[];histIdx=-1;pushHistory();}
 }
 function rebuildGroup(c){
-  var grp=new THREE.Group();
-  c.childCfg.forEach(function(ch){
-    if(ch.type==='model'&&ch.modelData)return;
-    var m=buildShape(ch.shape||'box',ch.w,ch.d,ch.h,ch.color);
-    m.position.set(ch.x||0,0,ch.z||0);m.rotation.y=ch.ry||0;grp.add(m);
-  });
-  grp.position.set(c.x||0,0,c.z||0);grp.rotation.y=c.ry||0;
-  var go=addObject({id:c.id||uid++,name:c.name,type:'group',root:grp,x:c.x,z:c.z,ry:c.ry,color:'#6f8fb0',childCfg:c.childCfg});
+  var grp=buildGroupRoot(c.childCfg,c.ry);
+  grp.position.set(c.x||0,0,c.z||0);
+  var go=addObject({id:c.id||uid++,name:c.name,type:'group',root:grp,x:c.x,z:c.z,ry:c.ry||0,color:c.color||'#6f8fb0',childCfg:c.childCfg,w:c.w,d:c.d,h:c.h});
+  if(c.opacity!==undefined&&c.opacity<1){go.opacity=c.opacity;go.mesh.traverse(function(n){if(n.isMesh&&n.material&&!n.userData.isGlass){n.material.transparent=true;n.material.opacity=c.opacity;}});}
+  if(c.visible===false){go.visible=false;go.mesh.visible=false;}
+  if(c.locked)go.locked=true;
 }
 function dl(blob,name){var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(function(){URL.revokeObjectURL(a.href);},500);}
 function stamp(){var d=new Date();return d.getFullYear()+('0'+(d.getMonth()+1)).slice(-2)+('0'+d.getDate()).slice(-2)+'-'+('0'+d.getHours()).slice(-2)+('0'+d.getMinutes()).slice(-2);}
 $('#btnPng').onclick=function(){renderer.render(scene,camera);try{var url=renderer.domElement.toDataURL('image/png');var a=document.createElement('a');a.href=url;a.download='布局方案-'+stamp()+'.png';a.click();tip('图片已导出');}catch(e){toast('导出失败：模型含跨域贴图');}};
 $('#btnClear').onclick=function(){if(!confirm('确定清空所有物件？（CAD 底图保留）'))return;objects.slice().forEach(function(o){scene.remove(o.mesh);disposeMesh(o.mesh);});objects=[];clearSelection();clearMeasure();clearDraw();renderObjList();updateStats();pushHistory();};
+$('#copyCancel').onclick=function(){$('#copyModal').style.display='none';};
+$('#copyOk').onclick=doCopyOffset;
+$('#arrCancel').onclick=function(){$('#arrayModal').style.display='none';};
+$('#arrOk').onclick=doArray;
+['copyDx','copyDz'].forEach(function(id){var el=$('#'+id);if(el)el.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();doCopyOffset();}});});
+['arrNx','arrNz','arrDx','arrDz'].forEach(function(id){var el=$('#'+id);if(el)el.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();doArray();}});});
+['copyModal','arrayModal'].forEach(function(id){var el=$('#'+id);if(el)el.addEventListener('pointerdown',function(e){if(e.target===el)el.style.display='none';});});
 document.addEventListener('keydown',function(e){
   var tag=(e.target&&e.target.tagName)||'';
   var typing=(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT');
@@ -2451,10 +2734,26 @@ document.addEventListener('keydown',function(e){
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){e.preventDefault();redo();return;}
   if(!typing&&e.code==='Space'){e.preventDefault();if(!spaceDown){spaceDown=true;orbit.mouseButtons.LEFT=THREE.MOUSE.ROTATE;renderer.domElement.style.cursor='';}return;}
   if(typing)return;
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='g'){e.preventDefault();if(e.shiftKey){var g=selected||selection[0];if(g&&g.group)ungroup(g);else toast('请先选中一个组合');}else makeGroup();return;}
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='d'){e.preventDefault();openCopyModal();return;}
   if(e.key==='Delete'&&selection.length){selection.slice().forEach(removeObject);}
+  if(e.key==='Escape'){
+    var cm=$('#copyModal'),am=$('#arrayModal');
+    if(cm&&cm.style.display==='flex'){cm.style.display='none';return;}
+    if(am&&am.style.display==='flex'){am.style.display='none';return;}
+    if(measureMode||drawMode||stretchMode){setTool('translate');tip('已退出工具');return;}
+    if(objDrag){objDrag=null;orbit.enabled=true;renderer.domElement.style.cursor='';}
+    clearSelection();$('#ctxmenu').style.display='none';$('#modal').style.display='none';$('#cmodal').style.display='none';
+    return;
+  }
+  if(e.key==='Enter'&&(measureMode||drawMode)){e.preventDefault();setTool('translate');tip('已结束并退出工具（测量/画线保留）');return;}
   if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&(e.key==='r'||e.key==='R')){e.preventDefault();rotateSelection(e.shiftKey?180:90);}
   if(!e.ctrlKey&&!e.metaKey&&(e.key==='f'||e.key==='F')){e.preventDefault();viewScene('focus');}
-  if(e.key==='Escape'){if(objDrag){objDrag=null;orbit.enabled=true;renderer.domElement.style.cursor='';}clearSelection();$('#ctxmenu').style.display='none';$('#modal').style.display='none';$('#cmodal').style.display='none';}
+  if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&(e.key==='g'||e.key==='G')){$('#btnSnap').click();return;}
+  if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&(e.key==='w'||e.key==='W')){setTool('translate');return;}
+  if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&(e.key==='e'||e.key==='E')){setTool('rotate');return;}
+  var NV={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+  if(NV&&selection.length){e.preventDefault();nudgeSelection(+(NV[0]*snapStep).toFixed(3),+(NV[1]*snapStep).toFixed(3));tip('已按 '+snapStep+' m 微调（方向键可连续）',1200);}
 });
 document.addEventListener('keyup',function(e){
   if(e.code==='Space'&&spaceDown){spaceDown=false;orbit.mouseButtons.LEFT=null;renderer.domElement.style.cursor='';}
@@ -2476,7 +2775,7 @@ function loop(){requestAnimationFrame(loop);
   orbit.update();
   if(stretchMode&&tc.visible)tc.detach(); // 拉伸模式只用端点手柄，隐藏变换箭头
   var sig=camera.position.x.toFixed(2)+','+camera.position.y.toFixed(2)+','+camera.position.z.toFixed(2)+','+orbit.target.x.toFixed(2)+','+orbit.target.z.toFixed(2);
-  if(sig!==_sig){_sig=sig;if(selected&&dimOn)drawDim(selected);updateCompass();}
+  if(sig!==_sig){_sig=sig;if(selected&&dimOn)drawDim(selected);updateCompass();if(measureTags.length)projectMeasureTags();if(measurePrevTag&&measurePrevTag._pos){var mv=measurePrevTag._pos.clone().project(camera),mr=renderer.domElement.getBoundingClientRect();measurePrevTag.style.left=((mv.x+1)/2*mr.width)+'px';measurePrevTag.style.top=((-mv.y+1)/2*mr.height)+'px';}}
   renderer.render(scene,camera);
 }
 renderLib();renderObjList();renderProp();updateStats();renderSceneTree();renderList();
