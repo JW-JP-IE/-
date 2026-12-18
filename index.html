@@ -1056,6 +1056,42 @@ function mountWindow(win,wall,keepSill){
   drawDim(win);renderProp();
   tip((win.shape==='door'?'门':'窗户')+'已嵌入墙体'+(win.shape==='door'?'':'（窗台 '+sill.toFixed(2)+' m）'));return true;
 }
+// 把门窗嵌入到指定墙的指定沿墙位置（u:-0.42~0.42）；从任意位置一键嵌入
+function embedInto(win,wall,u,sill){
+  if(!win||!wall||!isOpen(win))return false;
+  var wallId=wall.id;
+  if(u===undefined||u===null){
+    if(win.mount&&win.mount.wallId===wallId)u=win.mount.u;
+    else{var p=projectToWall(win.x,win.z,wall);u=Math.max(-0.42,Math.min(0.42,p.u||0));}
+  }
+  u=Math.max(-0.42,Math.min(0.42,u));
+  var defSill=(win.shape==='door'||win.shape==='floorwin')?0:DEFAULT_SILL;
+  var s=(sill===undefined||sill===null)?defSill:sill;
+  if(s+win.h>wall.h-0.05)s=Math.max(0,wall.h-win.h-0.05);
+  win.mount={wallId:wallId,u:+u.toFixed(3),sill:+s.toFixed(2)};
+  var ry=wall.ry||0,uLen=u*wall.w;
+  win.x=+(wall.x+uLen*Math.cos(ry)).toFixed(2);
+  win.z=+(wall.z+uLen*Math.sin(ry)).toFixed(2);
+  win.ry=ry;
+  win.mesh.position.set(win.x,s,win.z);win.mesh.rotation.y=ry;
+  rebuildMesh(win);refreshWallHoles(wall);
+  drawDim(win);renderProp();
+  return true;
+}
+// 在墙上新建一个门窗并嵌入（shape: window/floorwin/door）
+function addOpeningOnWall(wall,shape,u){
+  var preset={window:{w:1.2,d:0.12,h:1.2,name:'窗',color:'#7fa3b5'},
+              floorwin:{w:2.4,d:0.12,h:2.4,name:'落地窗',color:'#7fb8c9'},
+              door:{w:0.9,d:0.12,h:2.1,name:'门',color:'#a98b6f'}}[shape];
+  if(!preset)return null;
+  var w=Math.min(preset.w,Math.max(0.4,wall.w-0.1));
+  var h=Math.min(preset.h,Math.max(0.6,wall.h-0.1));
+  var o=addObject({id:uid++,name:preset.name,type:'shape',shape:shape,g:'build',w:w,d:preset.d,h:h,color:preset.color,x:wall.x,z:wall.z});
+  embedInto(o,wall,u===undefined?0:u);
+  selectOne(o);pushHistory();
+  toast('已在「'+(wall.name||'墙')+'」上嵌入'+preset.name);
+  return o;
+}
 function unmountWindow(win){
   if(!win.mount)return;
   var wall=objects.filter(function(o){return o.id===win.mount.wallId;})[0];
@@ -1698,21 +1734,31 @@ function renderProp(){
     :'<div class="grid3"><input type="number" id="pW" step="0.1" value="'+o.w+'" title="宽 W"><input type="number" id="pD" step="0.1" value="'+o.d+'" title="深 D"><input type="number" id="pH" step="0.1" value="'+o.h+'" title="高 H"></div>'+
       '<div style="font-size:10px;color:#a3adb8;margin-top:6px">占地约 <b style="color:#5d6b7a">'+areaM+' m²</b> · 顺序：宽 / 深 / 高</div>';
   var winExtra='';
+  var walls=wallList();
   if(isOpen(o)){
     var isDoor=o.shape==='door';
     var host=o.mount?objects.filter(function(x){return x.id===o.mount.wallId;})[0]:null;
+    var wallOpts=walls.map(function(wl){return '<option value="'+wl.id+'"'+(host&&host.id===wl.id?' selected':'')+'>'+esc(wl.name||('墙 '+wl.id))+'</option>';}).join('');
     winExtra='<div class="psec"><div class="sh">'+(isDoor?'门洞设置':'嵌墙设置')+'</div><div class="sc">'+
-      (o.mount
-        ?'<button id="pDetach" style="width:100%;border:1px solid #d5dde4;background:#f7f9fa;border-radius:6px;padding:6px;font-size:11.5px;cursor:pointer">脱离墙体</button>'
-        :'<button id="pMount" style="width:100%;border:1px solid #d5dde4;background:#f7f9fa;border-radius:6px;padding:6px;font-size:11.5px;cursor:pointer">贴到最近墙体</button>')+
+      (walls.length
+        ?'<div style="font-size:10px;color:#8a96a2;margin-bottom:3px">嵌入到墙体</div>'+
+          '<select id="pMountWall" style="width:100%;margin-bottom:6px">'+wallOpts+'</select>'+
+          '<button id="pMount" style="width:100%;border:1px solid #bcd4e2;background:#eaf4fa;border-radius:6px;padding:7px;font-size:11.5px;color:#35647f;cursor:pointer">'+(o.mount?'重新嵌入到此墙':'一键嵌入所选墙')+'</button>'
+        :'<div style="font-size:10.5px;color:#b06a6a">场景里还没有墙，请先放一面墙</div>')+
+      (o.mount?'<button id="pDetach" style="width:100%;border:1px solid #d5dde4;background:#f7f9fa;border-radius:6px;padding:6px;font-size:11.5px;cursor:pointer;margin-top:6px">脱离墙体</button>':'')+
       '<div style="font-size:10.5px;color:#8a96a2;margin-top:6px">'+(o.mount&&host?'已嵌入 '+esc(host.name)+'（沿墙 '+Math.round(o.mount.u*100)+'%'+(isDoor?'':'，窗台 '+o.mount.sill+' m')+'）':'未嵌墙')+'</div>'+
+      (o.mount?'<div style="font-size:10px;color:#8a96a2;margin:8px 0 3px">沿墙快速定位</div><div class="quickrow" style="margin-top:0"><button id="pMountL">靠左</button><button id="pMountC">居中</button><button id="pMountR">靠右</button></div>':'')+
       (isDoor
         ?'<div style="margin-top:8px"><div style="font-size:10px;color:#8a96a2">沿墙位置 %</div><input type="number" id="pMountU" step="5" value="'+(o.mount?Math.round(o.mount.u*100):0)+'"></div>'
         :'<div class="grid2" style="margin-top:8px"><div><div style="font-size:10px;color:#8a96a2">沿墙位置 %</div><input type="number" id="pMountU" step="5" value="'+(o.mount?Math.round(o.mount.u*100):0)+'"></div><div><div style="font-size:10px;color:#8a96a2">窗台高 m</div><input type="number" id="pMountS" step="0.1" value="'+(o.mount?o.mount.sill:DEFAULT_SILL)+'"></div></div>')+
       '</div></div>';
   }else if(o.shape==='wall'){
     var mounted=objects.filter(function(x){return isOpen(x)&&x.mount&&x.mount.wallId===o.id;}).length;
-    winExtra='<div class="psec"><div class="sh">墙体</div><div class="sc" style="font-size:11px;color:#8a96a2">已嵌入 '+mounted+' 处门窗'+(mounted?'':'（把“门/窗”拖到墙上，或选中后点“贴到最近墙体”）')+'</div></div>';
+    winExtra='<div class="psec"><div class="sh">墙体 · 一键嵌入</div><div class="sc">'+
+      '<div style="font-size:10px;color:#8a96a2;margin-bottom:6px">直接在本墙开洞并嵌入（当前 '+mounted+' 处门窗）</div>'+
+      '<div class="quickrow" style="margin-top:0"><button id="pAddWin">＋ 窗</button><button id="pAddFwin">＋ 落地窗</button><button id="pAddDoor">＋ 门</button></div>'+
+      '<div style="font-size:10px;color:#8a96a2;margin-top:6px">默认居中，嵌入后可用沿墙位置微调。</div>'+
+      '</div></div>';
   }
   var colors=(isModel||isGroup)?'':'<div class="psec"><div class="sh">外观</div><div class="sc"><div class="swatches" id="pSw">'+SWATCH.map(function(c){return '<i data-c="'+c+'" style="background:'+c+'" class="'+(c.toLowerCase()===o.color.toLowerCase()?'on':'')+'"></i>';}).join('')+'</div></div></div>';
   a.innerHTML=
@@ -1767,10 +1813,24 @@ function renderProp(){
   if(!isModel&&!isGroup)$('#pSw').querySelectorAll('i').forEach(function(el){el.onclick=function(){o.color=this.getAttribute('data-c');rebuildMesh(o);if(o.shape==='wall')refreshWallHoles(o);pushHistory();};});
   $('#pLock').onclick=function(){o.locked=!o.locked;this.textContent=o.locked?'🔒 已锁定':'🔓 未锁定';tc.enabled=!o.locked;pushHistory();};
   if(isOpen(o)){
-    var pm=$('#pMount');if(pm)pm.onclick=function(){var near=nearestWall(o.x,o.z,60)||nearestWall(o.x,o.z,1e9);if(!near){toast('场景里还没有墙，请先拖一面“墙”进来');return;}mountWindow(o,near.wall,true);pushHistory();};
+    var pm=$('#pMount');if(pm)pm.onclick=function(){
+      var sel=$('#pMountWall'),wl=null;
+      if(sel)wl=objects.filter(function(x){return x.id===parseInt(sel.value);})[0];
+      if(!wl){var near=nearestWall(o.x,o.z,60)||nearestWall(o.x,o.z,1e9);wl=near&&near.wall;}
+      if(!wl){toast('场景里还没有墙，请先放一面“墙”');return;}
+      var keepU=(o.mount&&o.mount.wallId===wl.id)?o.mount.u:undefined;
+      embedInto(o,wl,keepU);pushHistory();};
     var pd=$('#pDetach');if(pd)pd.onclick=function(){unmountWindow(o);pushHistory();};
+    ['pMountL','pMountC','pMountR'].forEach(function(id,idx){
+      var b=$('#'+id);if(b)b.onclick=function(){if(!o.mount)return;var host=objects.filter(function(x){return x.id===o.mount.wallId;})[0];if(!host)return;embedInto(o,host,[-0.3,0,0.3][idx],o.mount.sill);var inp=$('#pMountU');if(inp)inp.value=Math.round(o.mount.u*100);pushHistory();};
+    });
     var pu=$('#pMountU');if(pu)pu.onchange=function(){if(!o.mount)return;var v=(parseFloat(this.value)||0)/100;v=Math.max(-0.42,Math.min(0.42,v));o.mount.u=+v.toFixed(3);var host=objects.filter(function(x){return x.id===o.mount.wallId;})[0];if(host){var ry=host.ry||0,uLen=v*host.w;o.x=+(host.x+uLen*Math.cos(ry)).toFixed(2);o.z=+(host.z+uLen*Math.sin(ry)).toFixed(2);o.mesh.position.x=o.x;o.mesh.position.z=o.z;rebuildMesh(o);refreshWallHoles(host);drawDim(o);}pushHistory();};
     var ps=$('#pMountS');if(ps)ps.onchange=function(){if(!o.mount)return;var v=Math.max(0,parseFloat(this.value)||0);o.mount.sill=+v.toFixed(2);o.mesh.position.y=o.mount.sill;var host=objects.filter(function(x){return x.id===o.mount.wallId;})[0];if(host)refreshWallHoles(host);drawDim(o);pushHistory();};
+  }
+  if(o.shape==='wall'){
+    var aw=$('#pAddWin');if(aw)aw.onclick=function(){addOpeningOnWall(o,'window',0);};
+    var af=$('#pAddFwin');if(af)af.onclick=function(){addOpeningOnWall(o,'floorwin',0);};
+    var ad=$('#pAddDoor');if(ad)ad.onclick=function(){addOpeningOnWall(o,'door',0);};
   }
   $('#pCopy').onclick=function(){
     if(isModel){importModelFromData(o.modelData,o.modelFmt,o.name+'-副本',o.x+2,o.z+2,o.ry);}
