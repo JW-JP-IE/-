@@ -2156,7 +2156,7 @@ $('#btnImportDxf').onclick=function(){$('#dxfIn').value='';$('#dxfIn').click();}
 function importDxfFile(f){
   if(!f)return;
   var fmt=f.name.split('.').pop().toLowerCase();
-  if(fmt==='dwg'){toast('DWG 无法直接读取。请在 CAD 里另存为 DXF（推荐 R12/R2000），再导入。',5000);return;}
+  if(fmt==='dwg'){convertDwgAndImport(f);return;}
   if(fmt!=='dxf'){toast('无法识别「.'+fmt+'」：底图请用 DXF 格式',4500);return;}
   var rd=new FileReader();
   rd.onload=function(){
@@ -2171,11 +2171,91 @@ function importDxfFile(f){
   rd.readAsText(f);
 }
 $('#dxfIn').onchange=function(){importDxfFile(this.files[0]);};
+
+/* ============ DWG 一键转换（浏览器内 WASM，无需服务端/CAD） ============
+   思路：动态 import dwg-to-dxf（ESM+WASM）→ 转 ASCII DXF → 复用 importDxf。
+   importDxf 内部用分位数定缩放范围，可自动聚焦主图，避免远处第二张图压缩主体。 */
+var _dwgMod=null, _dwgLoading=null;
+function dwgStatus(msg,show,color){
+  var e=$('#dwgStatus');if(!e)return;
+  e.style.display=show?'block':'none';
+  if(msg)e.textContent=msg;
+  if(color)e.style.color=color;
+}
+function loadDwgModule(){
+  if(_dwgMod)return Promise.resolve(_dwgMod);
+  if(_dwgLoading)return _dwgLoading;
+  dwgStatus('首次使用：正在下载浏览器转换器（约 1 MB）…',true);
+  _dwgLoading=import('https://cdn.jsdelivr.net/npm/dwg-to-dxf@0.1.2/dist/index.js')
+    .then(function(m){_dwgMod=m;dwgStatus('',false);return m;})
+    .catch(function(err){_dwgLoading=null;throw err;});
+  return _dwgLoading;
+}
+// 检测一张图纸里是否含多张分散的图（用于给出聚焦提示，不裁切数据）
+function filterMainCluster(text){
+  try{
+    var dxf=new DxfParser().parse(text),ents=(dxf&&dxf.entities)||[];
+    if(ents.length<2)return text;
+    var cells={};
+    function pts(e){var r=[];try{if(e.start)r.push(e.start);if(e.end)r.push(e.end);if(e.vertices)r=r.concat(e.vertices);if(e.points)r=r.concat(e.points);if(e.center)r.push(e.center);if(e.insert)r.push(e.insert);}catch(x){}return r;}
+    var grid=[],i;
+    for(i=0;i<ents.length;i++){
+      var ps=pts(ents[i]).filter(function(p){return p&&isFinite(p.x)&&isFinite(p.y);});
+      if(!ps.length){grid.push(null);continue;}
+      var gx=Math.round(ps[0].x/5000),gy=Math.round(ps[0].y/5000),k=gx+','+gy;
+      cells[k]=(cells[k]||0)+1;grid.push([gx,gy]);
+    }
+    var top=Object.keys(cells).sort(function(a,b){return cells[b]-cells[a];})[0];
+    if(!top)return text;
+    var cxg=+top.split(',')[0],cyg=+top.split(',')[1];
+    // 量级：主图坐标范围，容差放宽到主网格 40 格外
+    var keep=ents.filter(function(e,idx){var g=grid[idx];return g&&Math.abs(g[0]-cxg)<40&&Math.abs(g[1]-cyg)<40;});
+    if(keep.length>ents.length*0.25&&keep.length<ents.length){
+      // importDxf 已用分位数聚焦该聚簇；这里仅记录用于提示
+      window.__dwgMainCluster={cx:cxg*5000,cy:cyg*5000,count:keep.length,total:ents.length};
+    }else window.__dwgMainCluster=null;
+  }catch(e){}
+  return text;
+}
+function convertDwgAndImport(f){
+  if(!f)return;
+  var name=f.name;
+  dwgStatus('正在浏览器内转换 '+name+' …',true);
+  var rd=new FileReader();
+  rd.onerror=function(){dwgStatus('读取文件失败',true,'#c0392b');};
+  rd.onload=async function(){
+    try{
+      var u8=new Uint8Array(rd.result);
+      var mod=await loadDwgModule();
+      if(mod.readDwgVersion&&!mod.readDwgVersion(u8))throw new Error('不是有效的 DWG 文件');
+      dwgStatus('转换中，请稍候（大图纸约几秒）…',true);
+      await new Promise(function(r){setTimeout(r,30);}); // 让状态先渲染
+      var dxfText=await mod.convertDwgToDxfText(u8,{wasmBase:mod.CDN_WASM_BASE});
+      dwgStatus('转换完成，正在导入底图…',true);
+      await new Promise(function(r){setTimeout(r,20);});
+      var check=filterMainCluster(dxfText);
+      var n=importDxf(check);
+      dwgStatus('',false);
+      if(n>0){
+        toast('DWG 已转换并导入：'+n+' 个图形实体');
+        if(window.__dwgMainCluster&&window.__dwgMainCluster.count<window.__dwgMainCluster.total){
+          toast('图纸含分散图形（主图 '+window.__dwgMainCluster.count+'/'+window.__dwgMainCluster.total+' 实体），已按主体自动缩放',4500);
+        }
+      }else toast('转换成功，但未找到可绘制线条',4500);
+    }catch(err){
+      dwgStatus('',false);
+      toast('DWG 转换失败：'+(err&&err.message||err),6000);
+    }
+  };
+  rd.readAsArrayBuffer(f);
+}
+$('#cardImportDwg').onclick=function(){$('#dwgIn').value='';$('#dwgIn').click();};
+$('#dwgIn').onchange=function(){convertDwgAndImport(this.files[0]);};
 (function bindDropImport(){
   var drop=$('#dropImport');if(!drop)return;
   ['dragenter','dragover'].forEach(function(t){drop.addEventListener(t,function(e){e.preventDefault();e.stopPropagation();drop.style.borderColor='#31607f';drop.style.background='#edf5fa';drop.textContent='松开鼠标导入文件';});});
-  ['dragleave','drop'].forEach(function(t){drop.addEventListener(t,function(e){e.preventDefault();e.stopPropagation();drop.style.borderColor='#b9c8d4';drop.style.background='#f7fafc';drop.innerHTML='也可把文件拖到这里<br><span style="font-size:10px;color:#9aa7b3">GLB / OBJ / STL / DXF</span>';});});
-  drop.addEventListener('drop',function(e){var f=e.dataTransfer.files[0];if(!f)return;var fmt=f.name.split('.').pop().toLowerCase();if(fmt==='dxf')importDxfFile(f);else importModelFile(f);});
+  ['dragleave','drop'].forEach(function(t){drop.addEventListener(t,function(e){e.preventDefault();e.stopPropagation();drop.style.borderColor='#b9c8d4';drop.style.background='#f7fafc';drop.innerHTML='也可把文件拖到这里<br><span style="font-size:10px;color:#9aa7b3">GLB / OBJ / STL / DXF / DWG</span>';});});
+  drop.addEventListener('drop',function(e){var f=e.dataTransfer.files[0];if(!f)return;var fmt=f.name.split('.').pop().toLowerCase();if(fmt==='dxf')importDxfFile(f);else if(fmt==='dwg')convertDwgAndImport(f);else importModelFile(f);});
 })();
 function importDxf(text){
   var parser=new DxfParser(),dxf=parser.parse(text),ents=(dxf&&dxf.entities)||[];
@@ -2205,8 +2285,11 @@ function importDxf(text){
     }
   }catch(e){}});
   if(!pts.length)throw new Error('没有可绘制的线条');
-  var xs=pts.map(function(p){return p[0];}),ys=pts.map(function(p){return p[1];});
-  var minx=Math.min.apply(null,xs),maxx=Math.max.apply(null,xs),miny=Math.min.apply(null,ys),maxy=Math.max.apply(null,ys);
+  var xs=pts.map(function(p){return p[0];}).sort(function(a,b){return a-b;}),
+      ys=pts.map(function(p){return p[1];}).sort(function(a,b){return a-b;});
+  // 用 1%~99% 分位数定范围，避免同一张 DWG 里的远处第二张图把主体压小
+  function pct(a,p){var i=Math.floor((a.length-1)*p);return a[Math.max(0,Math.min(a.length-1,i))];}
+  var minx=pct(xs,0.01),maxx=pct(xs,0.99),miny=pct(ys,0.01),maxy=pct(ys,0.99);
   var span=Math.max(maxx-minx,maxy-miny)||1,sc=40/span,cx=(minx+maxx)/2,cy=(miny+maxy)/2;
   function T(x,y){return new THREE.Vector3((x-cx)*sc,0.02,(y-cy)*sc);}
   clearDxf();var segs=[],mat=new THREE.LineBasicMaterial({color:'#5b8fb0',transparent:true,opacity:0.85});
