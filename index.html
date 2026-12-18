@@ -34,6 +34,14 @@ header .topbtn.pri{ background:#3d6b8c; border-color:#5080a3; }
 .statbar{ position:absolute; left:240px; top:14px; font-size:11.5px; color:#5d6b7a; background:#ffffffd9; border:1px solid #dde5ec; border-radius:7px; padding:7px 12px; pointer-events:none; z-index:6; backdrop-filter:blur(4px); }
 .statbar b{ color:#27384a; font-weight:700; }
 .statbar .dot{ color:#b8c3ce; margin:0 4px; }
+/* v41 底图信息条：显示底图实际尺寸，可手动改单位并适配 */
+.cadbar{ position:absolute; left:240px; top:48px; z-index:7; display:flex; align-items:center; gap:7px; font-size:11.5px; color:#4a5a6a; background:#fffffff2; border:1px solid #d8dfe6; border-radius:7px; padding:4px 8px; box-shadow:0 3px 10px #1b27331a; backdrop-filter:blur(4px); }
+.cadbar .cb-t{ font-size:10px; font-weight:700; color:#2f7fb8; letter-spacing:.5px; }
+.cadbar b{ color:#27384a; font-weight:700; }
+.cadbar select{ border:1px solid #d8dfe6; border-radius:5px; padding:4px 4px; font-size:11.5px; color:#334454; background:#fff; cursor:pointer; }
+.cadbar button{ border:1px solid #d8dfe6; background:#f5f8fa; color:#3c4d5e; border-radius:5px; padding:5px 9px; font-size:11.5px; cursor:pointer; }
+.cadbar button:hover{ background:#e9f1f7; border-color:#b9cfdf; }
+.cadbar .cb-note{ font-size:10.5px; color:#b5651d; max-width:330px; }
 
 /* 底部胶囊工具条 */
 .dock{ position:absolute; left:50%; bottom:20px; transform:translateX(-50%); z-index:7; background:#fff; border:1px solid #d8dfe6; border-radius:13px; padding:6px 8px; display:flex; align-items:center; gap:3px; box-shadow:0 10px 30px #1b273338; }
@@ -291,7 +299,7 @@ header .ico{ font-size:13px; }
 <div id="app">
   <header>
     <div class="brand"><span class="mark"><i></i><i></i><i></i><i></i></span><span class="btxt">FACTORY LAYOUT<span class="sub">3D PLANNING STUDIO</span></span></div>
-    <div class="projchip"><span class="savedot"></span>项目：三维模拟布局图 <b id="verTag" style="color:#2f7fb8;font-weight:700;margin-left:4px">v40</b></div>
+    <div class="projchip"><span class="savedot"></span>项目：三维模拟布局图 <b id="verTag" style="color:#2f7fb8;font-weight:700;margin-left:4px">v41</b></div>
     <div class="grow"></div>
     <button class="topbtn" id="btnImportModel">⬆ 导入模型</button>
     <button class="topbtn" id="btnImportDxf">⬒ 导入CAD</button>
@@ -303,6 +311,19 @@ header .ico{ font-size:13px; }
   </header>
   <div id="viewport">
     <div class="statbar" id="statbar">0 个建模对象</div>
+    <div class="cadbar" id="cadbar" style="display:none">
+      <span class="cb-t">底图</span><b id="cadSize">—</b>
+      <span>单位</span>
+      <select id="cadUnit" title="底图实际单位（按图纸内容判断，可手动更正）">
+        <option value="0.001">毫米 mm</option>
+        <option value="0.01">厘米 cm</option>
+        <option value="1">米 m</option>
+        <option value="0.0254">英寸 in</option>
+        <option value="0.3048">英尺 ft</option>
+      </select>
+      <button id="cadFit" title="把视角对准整张底图">适配底图</button>
+      <span class="cb-note" id="cadNote" style="display:none"></span>
+    </div>
 
     <div class="side" id="side">
       <div class="ptabs">
@@ -497,7 +518,7 @@ header .ico{ font-size:13px; }
 <script>
 (function(){
 'use strict';
-window.__appVersion='v40';
+window.__appVersion='v41';
 var $=function(s){return document.querySelector(s)};
 var vp=$('#viewport');
 function toast(t,ms){var e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast._t);toast._t=setTimeout(function(){e.style.display='none';},ms||2200);}
@@ -2524,14 +2545,18 @@ function selectionBox(){
 function animateView(target,position){
   camAnim={t0:performance.now(),dur:480,fromT:orbit.target.clone(),toT:target.clone(),fromP:camera.position.clone(),toP:position.clone()};
 }
-function viewScene(mode){
-  var box=selectionBox();
-  if(!box){toast('场景中还没有可查看的对象');return;}
+function viewBox(box,mode,silent){
+  if(!box||box.isEmpty()){toast('场景中还没有可查看的对象');return;}
   var target=box.getCenter(new THREE.Vector3()),size=box.getSize(new THREE.Vector3());
   var radius=Math.max(size.x,size.y,size.z,0.8)*0.72;
   var vFov=camera.fov*Math.PI/180,hFov=2*Math.atan(Math.tan(vFov/2)*camera.aspect);
   var dist=radius/Math.sin(Math.min(vFov,hFov)/2)*1.18;
-  dist=Math.max(3,Math.min(600,dist));
+  // v41：适配距离上限从 600 放宽，并按场景大小放宽远裁剪面 / 轨道最远距离（大底图也能一眼看全）
+  dist=Math.max(1.6,Math.min(20000,dist));
+  if(dist>60){
+    if(camera.far<dist*12){camera.far=dist*16;camera.updateProjectionMatrix();}
+    if(orbit.maxDistance<dist*3)orbit.maxDistance=dist*3.2;
+  }
   var dir;
   if(mode==='iso')dir=new THREE.Vector3(1,0.82,1).normalize();
   else if(mode==='top')dir=new THREE.Vector3(0,1,0.001).normalize();
@@ -2540,7 +2565,12 @@ function viewScene(mode){
   else dir=camera.position.clone().sub(orbit.target).normalize();
   animateView(target,target.clone().addScaledVector(dir,dist));
   var names={iso:'自动对角',top:'俯视',front:'正视',side:'侧视',focus:'对焦'};
-  tip(names[mode]||'视角已更新');
+  if(!silent)tip(names[mode]||'视角已更新');
+}
+function viewScene(mode){
+  var box=selectionBox();
+  if(!box){toast('场景中还没有可查看的对象');return;}
+  viewBox(box,mode,false);
 }
 function focusOn(o){if(o)selectOne(o);viewScene('focus');}
 function rotateSelection(deg){
@@ -3096,7 +3126,7 @@ $('#libModelIn').onchange=function(){var f=this.files[0];if(f)importModelToLibra
 function rebuildModel(o){importModelFromData(o.modelData,o.modelFmt,o.name,o.x,o.z,o.ry,function(no){var i=objects.indexOf(o);if(i>=0)objects.splice(i,1);scene.remove(o.mesh);disposeMesh(o.mesh);tc.detach();renderObjList();selectOne(no);});}
 
 /* ============ 导入 CAD 底图 DXF（字段兼容新旧版） ============ */
-function clearDxf(){cadGroup.userData.bbox=null;while(cadGroup.children.length){var c=cadGroup.children[0];cadGroup.remove(c);if(c.geometry)c.geometry.dispose();if(c.material){if(c.material.map)c.material.map.dispose();c.material.dispose();}}(cadGroup.userData.tags||[]).forEach(function(t){t.remove();});cadGroup.userData.tags=[];}
+function clearDxf(){cadGroup.userData.bbox=null;cadGroup.userData.srcBox=null;cadGroup.userData.origScale=null;cadGroup.scale.set(1,1,1);while(cadGroup.children.length){var c=cadGroup.children[0];cadGroup.remove(c);if(c.geometry)c.geometry.dispose();if(c.material){if(c.material.map)c.material.map.dispose();c.material.dispose();}}(cadGroup.userData.tags||[]).forEach(function(t){t.remove();});cadGroup.userData.tags=[];var cb=$('#cadbar');if(cb)cb.style.display='none';}
 $('#btnClrDxf').onclick=function(){clearDxf();toast('底图已清除');};
 $('#btnImportDxf').onclick=function(){$('#dxfIn').value='';$('#dxfIn').click();};
 function importDxfFile(f){
@@ -3111,7 +3141,7 @@ function importDxfFile(f){
     if(txt.charAt(0)==='\uFFFD'||txt.indexOf('SECTION')<0&&txt.indexOf('section')<0){
       toast('这似乎不是文本 DXF（可能是二进制或已损坏），请在 CAD 中另存为 ASCII DXF。',5000);return;
     }
-    try{var n=importDxf(txt);if(n>0){var ci=window.__cadInfo;toast('CAD 底图已按 1:1 导入：'+n+' 个实体'+(ci?'，主体 '+fmtM(ci.w)+' m × '+fmtM(ci.h)+' m（原图单位：'+ci.unit+'）':''),4200);}else toast('DXF 里没找到可绘制的线条（支持直线/多段线/圆/圆弧/样条）',5000);}
+    try{var n=importDxf(txt);if(n>0){var ci=window.__cadInfo;toast('CAD 底图已按 1:1 导入：'+n+' 个实体'+(ci?'，主体 '+fmtM(ci.w)+' m × '+fmtM(ci.h)+' m（判定单位：'+ci.unit+'；不对可在左上「底图」条改）':''),4600);}else toast('DXF 里没找到可绘制的线条（支持直线/多段线/圆/圆弧/样条）',5000);}
     catch(e){toast('DXF 解析失败：'+e.message,5000);}
   };
   rd.readAsText(f);
@@ -3183,9 +3213,9 @@ function convertDwgAndImport(f){
       var n=importDxf(check);
       dwgStatus('',false);
       if(n>0){
-        var cm=window.__cadMainCluster,ci=window.__cadInfo,sz=ci?('，主体 '+fmtM(ci.w)+' m × '+fmtM(ci.h)+' m（原图单位：'+ci.unit+'）'):'';
-        if(cm&&cm.kept<cm.total)toast('DWG 已转换并按 1:1 导入底图：已只显示主体一张'+sz,5000);
-        else toast('DWG 已转换并按 1:1 导入：'+n+' 个图形实体'+sz,4500);
+        var cm=window.__cadMainCluster,ci=window.__cadInfo,sz=ci?('，主体 '+fmtM(ci.w)+' m × '+fmtM(ci.h)+' m（判定单位：'+ci.unit+'）'):'';
+        if(cm&&cm.kept<cm.total)toast('DWG 已转换并按 1:1 导入底图：已只显示主体一张'+sz,5200);
+        else toast('DWG 已转换并按 1:1 导入：'+n+' 个图形实体'+sz,4800);
       }else toast('转换成功，但未找到可绘制线条',4500);
     }catch(err){
       dwgStatus('',false);
@@ -3202,16 +3232,65 @@ $('#dwgIn').onchange=function(){convertDwgAndImport(this.files[0]);};
   ['dragleave','drop'].forEach(function(t){drop.addEventListener(t,function(e){e.preventDefault();e.stopPropagation();drop.style.borderColor='#b9c8d4';drop.style.background='#f7fafc';drop.innerHTML='也可把文件拖到这里<br><span style="font-size:10px;color:#9aa7b3">GLB / OBJ / STL / DXF / DWG</span>';});});
   drop.addEventListener('drop',function(e){var f=e.dataTransfer.files[0];if(!f)return;var fmt=f.name.split('.').pop().toLowerCase();if(fmt==='dxf')importDxfFile(f);else if(fmt==='dwg')convertDwgAndImport(f);else importModelFile(f);});
 })();
-/* v39：DXF 单位 → 米。优先读图纸头 $INSUNITS；图纸没声明单位（WASM 转换常为 0）时按图面跨度推断（建筑/机械图多为毫米）。 */
+/* v41：DXF 单位 → 米。
+   很多转换器（在线转换/另存 DXF）会把图头 $INSUNITS 写成“米”，而图形实际是毫米或厘米；
+   直接相信图头会把 42m 的图放大成 4.2km，视角钻到图里就只剩“一团乱麻”。
+   所以先按图头算一遍，结果不合理（<0.2m 或 >3000m）就改按图面跨度推断；导入后还可在画布左上「底图」条手动改单位。 */
+var UNIT_MAP={1:[0.0254,'英寸'],2:[0.3048,'英尺'],4:[0.001,'毫米'],5:[0.01,'厘米'],6:[1,'米'],7:[1000,'千米'],8:[2.54e-8,'微英寸'],9:[2.54e-5,'密耳'],10:[0.9144,'码'],14:[0.1,'分米'],15:[10,'十米'],16:[100,'百米']};
+function inferCadUnit(span){
+  if(span>=1000)return {scale:0.001,label:'毫米'};
+  if(span>=100)return {scale:0.01,label:'厘米'};
+  return {scale:1,label:'米'};
+}
 function cadUnitScale(dxf,span){
   var code=0;
   try{var u=dxf&&dxf.header&&dxf.header['$INSUNITS'];code=u?(u.value!==undefined?+u.value:+u):0;}catch(e){}
-  var map={1:[0.0254,'英寸'],2:[0.3048,'英尺'],4:[0.001,'毫米'],5:[0.01,'厘米'],6:[1,'米'],7:[1000,'千米'],8:[2.54e-8,'微英寸'],9:[2.54e-5,'密耳'],10:[0.9144,'码'],14:[0.1,'分米'],15:[10,'十米'],16:[100,'百米']};
-  if(map[code])return {scale:map[code][0],code:code,label:map[code][1]};
-  if(span>=1000)return {scale:0.001,code:0,label:'毫米'};
-  if(span>=100)return {scale:0.01,code:0,label:'厘米'};
-  return {scale:1,code:0,label:'米'};
+  var hdr=UNIT_MAP[code]||null, fb=inferCadUnit(span);
+  if(hdr){
+    var wm=span*hdr[0];
+    if(wm>=0.2&&wm<=3000)return {scale:hdr[0],code:code,label:hdr[1]};
+    return {scale:fb.scale,code:0,label:fb.label,note:'图头写的是「'+hdr[1]+'」，按它算底图有 '+fmtM(wm)+' m，不合理，已按图面改判为「'+fb.label+'」'};
+  }
+  return {scale:fb.scale,code:0,label:fb.label,note:'图头没有声明单位，已按图面尺寸判定为「'+fb.label+'」'};
 }
+/* 画布左上「底图」条：显示实际尺寸、单位可改、可一键适配 */
+function updateCadBar(){
+  var bar=$('#cadbar'),ci=window.__cadInfo;if(!bar)return;
+  if(!ci||!cadGroup.children.length){bar.style.display='none';return;}
+  bar.style.display='flex';
+  $('#cadSize').textContent=fmtM(ci.w)+' m × '+fmtM(ci.h)+' m';
+  var sel=$('#cadUnit'),v=String(ci.scale),hit=false;
+  for(var i=0;i<sel.options.length;i++){if(sel.options[i].value===v){sel.selectedIndex=i;hit=true;}}
+  if(!hit){
+    // 非预设比例（如千米等）：临时加一项显示
+    var o=sel.querySelector('option[data-tmp]');if(!o){o=document.createElement('option');o.setAttribute('data-tmp','1');sel.appendChild(o);}
+    o.value=v;o.textContent=ci.unit+'（×'+ci.scale+'）';sel.value=v;
+  }
+  var note=$('#cadNote');if(note){if(ci.note){note.textContent=ci.note;note.style.display='inline';}else{note.style.display='none';}}
+}
+/* 按新单位缩放已导入的底图（几何不用重建，整组缩放即可） */
+function setCadUnit(scale,label,fit){
+  var u=cadGroup.userData;if(!u||!u.srcBox||!u.origScale)return;
+  cadGroup.scale.setScalar(scale/u.origScale);
+  var sx=u.srcBox.min.x*scale,sy=u.srcBox.min.z*scale,ex=u.srcBox.max.x*scale,ey=u.srcBox.max.z*scale;
+  var bb=new THREE.Box3(new THREE.Vector3(sx,0.02,sy),new THREE.Vector3(ex,0.02,ey));
+  u.bbox=bb;
+  var ci=window.__cadInfo||{};
+  ci.w=ex-sx;ci.h=ey-sy;ci.scale=scale;ci.unit=label;ci.note='';
+  window.__cadInfo=ci;
+  updateCadBar();
+  if(fit)viewBox(bb,'top',true);
+}
+$('#cadUnit').onchange=function(){
+  var sc=parseFloat(this.value),lb=this.options[this.selectedIndex].textContent.replace(/（.*$/,'').split(' ')[0];
+  setCadUnit(sc,lb,true);
+  var ci=window.__cadInfo;
+  toast('底图单位已改为 '+lb+'：'+fmtM(ci.w)+' m × '+fmtM(ci.h)+' m');
+};
+$('#cadFit').onclick=function(){
+  var bb=cadGroup.userData&&cadGroup.userData.bbox;if(!bb){toast('还没有底图');return;}
+  viewBox(bb,'top',false);
+};
 function fmtM(v){return v>=100?v.toFixed(0):(v>=10?v.toFixed(1):v.toFixed(2));}
 function importDxf(text){
   var parser=new DxfParser(),dxf=parser.parse(text),ents=(dxf&&dxf.entities)||[];
@@ -3356,8 +3435,14 @@ function importDxf(text){
   textList.forEach(function(t){var sp=makeLabel(t.t.slice(0,9),'#5b8fb0');sp.position.copy(T2(t.x,t.y));sp.position.y=0.3;sp.scale.set(1.4,0.35,1);sp.visible=labelVisible&&labelMode==='all';cadGroup.add(sp);(cadGroup.userData.tags=cadGroup.userData.tags||[]).push(sp);});
   var bpts=[T2(minx,miny),T2(maxx,miny),T2(maxx,maxy),T2(minx,maxy),T2(minx,miny)];cadGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(bpts),new THREE.LineBasicMaterial({color:'#d98b5f',transparent:true,opacity:0.5})));
   cadGroup.userData.bbox=new THREE.Box3(new THREE.Box3().setFromPoints(bpts.slice(0,4)).min,new THREE.Box3().setFromPoints(bpts.slice(0,4)).max);
+  // v41：记录归一化后的源坐标包围盒与初始比例，供「底图」条显示尺寸、改单位时整组缩放
+  cadGroup.userData.srcBox=new THREE.Box3(new THREE.Vector3(minx-cx,0,miny-cy),new THREE.Vector3(maxx-cx,0,maxy-cy));
+  cadGroup.userData.origScale=sc;
   window.__cadMainCluster={kept:usePoly.length,total:poly.length};
-  window.__cadInfo={w:(maxx-minx)*sc,h:(maxy-miny)*sc,scale:sc,unit:unitInfo.label,srcW:maxx-minx,srcH:maxy-miny,cx:cx,cy:cy};
+  window.__cadInfo={w:(maxx-minx)*sc,h:(maxy-miny)*sc,scale:sc,unit:unitInfo.label,note:unitInfo.note||'',srcW:maxx-minx,srcH:maxy-miny,cx:cx,cy:cy};
+  updateCadBar();
+  // v41：导入后自动把视角对准底图（以前导完视角还停在原地，大图只看到局部像“乱麻”）
+  setTimeout(function(){var bb=cadGroup.userData.bbox;if(bb)viewBox(bb,'top',true);},60);
   return ents.length;
 }
 
