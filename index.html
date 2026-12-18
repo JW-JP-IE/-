@@ -514,6 +514,15 @@ var SWATCH=['#7d9a8e','#8fae9f','#a8988a','#b39b78','#c0a882','#8a959f','#9a8fa3
 /* ============ 组合模型 ============ */
 function mat(c,opt){var o={color:c,roughness:0.72,metalness:0.03};if(opt)for(var k in opt)o[k]=opt[k];return new THREE.MeshStandardMaterial(o);}
 function glassMat(){return new THREE.MeshBasicMaterial({color:'#e6f7ff',transparent:true,opacity:0.18,depthWrite:false,side:THREE.FrontSide});}
+// 递归释放 mesh 的几何体/材质/贴图（重建墙、删物件、载入方案时调用，避免 GPU 资源泄漏）
+function disposeMesh(root){
+  if(!root)return;
+  root.traverse(function(n){
+    if(n.geometry)n.geometry.dispose();
+    var ms=n.material?(Array.isArray(n.material)?n.material:[n.material]):[];
+    ms.forEach(function(m){if(!m)return;if(m.map)m.map.dispose();m.dispose();});
+  });
+}
 function buildShape(type,w,d,h,color){
   var g=new THREE.Group(); var base=new THREE.Color(color||'#6f8fb0');
   function shade(f){var c=base.clone();c.offsetHSL(0,0,f);return c;}
@@ -852,7 +861,7 @@ function addObject(cfg){
 function rebuildMesh(o){
   if(o.modelData){rebuildModel(o);return;}
   if(o.group)return;
-  var old=o.mesh;scene.remove(old);if(selected===o)tc.detach();
+  var old=o.mesh;scene.remove(old);disposeMesh(old);if(selected===o)tc.detach();
   var mesh=o.shape==='wall'?buildWallMesh(o):buildShape(o.shape,o.w,o.d,o.h,o.color);
   mesh.position.set(o.x,(o.mount?o.mount.sill:0)||0,o.z);mesh.rotation.y=o.ry;mesh.userData.id=o.id;
   var label=makeLabel(o.name,o.color);label.position.set(0,o.h+0.28,0);mesh.add(label);mesh.userData.label=label;
@@ -1169,7 +1178,7 @@ function onWallMoved(wall){
   });
 }
 function removeObject(o){
-  scene.remove(o.mesh);tc.detach();
+  scene.remove(o.mesh);disposeMesh(o.mesh);tc.detach();
   objects=objects.filter(function(x){return x!==o;});
   selection=selection.filter(function(x){return x!==o;});
   if(selected===o){selected=null;clearDim();}
@@ -1356,6 +1365,7 @@ renderer.domElement.addEventListener('pointerdown',function(e){
       return;
     }
     if(selection.indexOf(o)<0||selection.length===1)selectOne(o);
+    if(o.locked){tip('对象已锁定，请先解锁再移动');return;}
     var y=o.mesh.position.y||0;
     dragPlane.set(new THREE.Vector3(0,1,0),-y);
     setMouseRay(e);if(!ray.ray.intersectPlane(dragPlane,dragAnchor))dragAnchor.set(0,y,0);
@@ -1377,6 +1387,7 @@ window.addEventListener('pointermove',function(e){
     var dx=dragDelta.x,dz=dragDelta.z;
     if(snapOn&&mainRec&&!isOpen(objDrag.main)){var s=snapStep;dx=Math.round((mainRec.x+dx)/s)*s-mainRec.x;dz=Math.round((mainRec.z+dz)/s)*s-mainRec.z;}
     objDrag.recs.forEach(function(r){
+      if(r.o.locked)return;
       r.o.mesh.position.x=+(r.x+dx).toFixed(3);r.o.mesh.position.z=+(r.z+dz).toFixed(3);
       r.o.x=+r.o.mesh.position.x.toFixed(2);r.o.z=+r.o.mesh.position.z.toFixed(2);
       if(r.o.shape==='wall')onWallMoved(r.o);
@@ -1856,7 +1867,7 @@ function renderProp(){
   $('#pZ').onchange=function(){o.z=parseFloat(this.value)||0;o.mesh.position.z=o.z;if(isOpen(o))onWindowMoved(o);else if(o.shape==='wall')onWallMoved(o);drawDim(o);pushHistory();};
   $('#pR').onchange=function(){o.ry=(parseFloat(this.value)||0)*Math.PI/180;o.mesh.rotation.y=o.ry;if(isOpen(o))onWindowMoved(o);else if(o.shape==='wall'){onWallMoved(o);refreshWallHoles(o);}pushHistory();};
   $('#pZone').onchange=function(){o.g=this.value;updateStats();pushHistory();};
-  $('#pOp').oninput=function(){var v=parseFloat(this.value)/100;o.opacity=v;$('#pOpV').textContent=this.value+'%';o.mesh.traverse(function(n){if(n.isMesh&&n.material){n.material.transparent=v<1;n.material.opacity=v;}});pushHistorySoon();};
+  $('#pOp').oninput=function(){var v=parseFloat(this.value)/100;o.opacity=v;$('#pOpV').textContent=this.value+'%';o.mesh.traverse(function(n){if(n.isMesh&&n.material&&!n.userData.isGlass){n.material.transparent=v<1;n.material.opacity=v;}});pushHistorySoon();};
   if(!isModel&&!isGroup)$('#pSw').querySelectorAll('i').forEach(function(el){el.onclick=function(){o.color=this.getAttribute('data-c');rebuildMesh(o);if(o.shape==='wall')refreshWallHoles(o);pushHistory();};});
   $('#pLock').onclick=function(){o.locked=!o.locked;this.textContent=o.locked?'🔒 已锁定':'🔓 未锁定';tc.enabled=!o.locked;pushHistory();};
   if(isOpen(o)){
@@ -2025,7 +2036,7 @@ function importModelToLibrary(f,group){
   rd.readAsDataURL(f);
 }
 $('#libModelIn').onchange=function(){var f=this.files[0];if(f)importModelToLibrary(f,libImportGroup);};
-function rebuildModel(o){importModelFromData(o.modelData,o.modelFmt,o.name,o.x,o.z,o.ry,function(no){var i=objects.indexOf(o);if(i>=0)objects.splice(i,1);scene.remove(o.mesh);tc.detach();renderObjList();selectOne(no);});}
+function rebuildModel(o){importModelFromData(o.modelData,o.modelFmt,o.name,o.x,o.z,o.ry,function(no){var i=objects.indexOf(o);if(i>=0)objects.splice(i,1);scene.remove(o.mesh);disposeMesh(o.mesh);tc.detach();renderObjList();selectOne(no);});}
 
 /* ============ 导入 CAD 底图 DXF（字段兼容新旧版） ============ */
 function clearDxf(){while(cadGroup.children.length){var c=cadGroup.children[0];cadGroup.remove(c);if(c.geometry)c.geometry.dispose();if(c.material){if(c.material.map)c.material.map.dispose();c.material.dispose();}}(cadGroup.userData.tags||[]).forEach(function(t){t.remove();});cadGroup.userData.tags=[];}
@@ -2124,7 +2135,7 @@ $('#btnLoad').onclick=function(){$('#fileIn').value='';$('#fileIn').click();};
 $('#fileIn').onchange=function(){var f=this.files[0];if(!f)return;var rd=new FileReader();rd.onload=function(){try{loadData(JSON.parse(rd.result));toast('方案已载入');}catch(e){alert('文件解析失败：'+e.message);}};rd.readAsText(f);};
 function loadData(data){
   var _wasLocked=histLock;histLock=true;
-  objects.slice().forEach(function(o){scene.remove(o.mesh);});objects=[];clearSelection();clearMeasure();clearDraw();
+  objects.slice().forEach(function(o){scene.remove(o.mesh);disposeMesh(o.mesh);});objects=[];clearSelection();clearMeasure();clearDraw();
   (data.objects||[]).forEach(function(c){
     if(c.group&&c.childCfg){rebuildGroup(c);}
     else if(c.type==='model'&&c.modelData){importModelFromData(c.modelData,c.modelFmt,c.name,c.x,c.z,c.ry);}
@@ -2132,7 +2143,7 @@ function loadData(data){
       var no=addObject({id:c.id||uid++,name:c.name,type:c.type,shape:c.shape||'box',g:c.g,w:c.w,d:c.d,h:c.h,color:c.color,x:c.x,z:c.z,ry:c.ry,mount:c.mount});
       if(c.mount)no.mount=c.mount;
       if(c.y)no.mesh.position.y=c.y;
-      if(c.opacity!==undefined){no.opacity=c.opacity;if(c.opacity<1)no.mesh.traverse(function(n){if(n.isMesh&&n.material){n.material.transparent=true;n.material.opacity=c.opacity;}});}
+      if(c.opacity!==undefined){no.opacity=c.opacity;if(c.opacity<1)no.mesh.traverse(function(n){if(n.isMesh&&n.material&&!n.userData.isGlass){n.material.transparent=true;n.material.opacity=c.opacity;}});}
       if(c.locked)no.locked=true;
       if(c.visible===false){no.visible=false;no.mesh.visible=false;}
       if(c.showName===false){no.showName=false;if(no.mesh.userData.label)no.mesh.userData.label.visible=false;}
@@ -2156,7 +2167,7 @@ function rebuildGroup(c){
 function dl(blob,name){var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(function(){URL.revokeObjectURL(a.href);},500);}
 function stamp(){var d=new Date();return d.getFullYear()+('0'+(d.getMonth()+1)).slice(-2)+('0'+d.getDate()).slice(-2)+'-'+('0'+d.getHours()).slice(-2)+('0'+d.getMinutes()).slice(-2);}
 $('#btnPng').onclick=function(){renderer.render(scene,camera);try{var url=renderer.domElement.toDataURL('image/png');var a=document.createElement('a');a.href=url;a.download='布局方案-'+stamp()+'.png';a.click();tip('图片已导出');}catch(e){toast('导出失败：模型含跨域贴图');}};
-$('#btnClear').onclick=function(){if(!confirm('确定清空所有物件？（CAD 底图保留）'))return;objects.slice().forEach(function(o){scene.remove(o.mesh);});objects=[];clearSelection();clearMeasure();clearDraw();renderObjList();updateStats();pushHistory();};
+$('#btnClear').onclick=function(){if(!confirm('确定清空所有物件？（CAD 底图保留）'))return;objects.slice().forEach(function(o){scene.remove(o.mesh);disposeMesh(o.mesh);});objects=[];clearSelection();clearMeasure();clearDraw();renderObjList();updateStats();pushHistory();};
 document.addEventListener('keydown',function(e){
   var tag=(e.target&&e.target.tagName)||'';
   var typing=(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT');
