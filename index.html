@@ -163,8 +163,12 @@ header .topbtn.pri{ background:#3d6b8c; border-color:#5080a3; }
 .bomrow .bn{ flex:1; color:#445465; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .bomrow .bs{ color:#a2aebb; font-size:9.5px; }
 .bomrow .bq{ color:#26384a; font-weight:700; }
+.bomrow .bz{ color:#5d6b7a; font-size:10px; width:52px; text-align:right; flex:none; }
+.bomrow .bs{ display:block; margin-top:1px; }
+.bomrow .bn{ line-height:1.35; }
+.ratecard b.hot{ color:#c0572e; }
 .zonebar{ display:flex; align-items:center; gap:6px; padding:5px 12px; font-size:10.5px; }
-.zonebar .zn{ width:70px; color:#5d6b7a; }
+.zonebar .zn{ width:70px; color:#5d6b7a; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .zonebar .zt{ flex:1; height:7px; background:#eef2f6; border-radius:4px; overflow:hidden; }
 .zonebar .zt i{ display:block; height:100%; border-radius:4px; }
 .zonebar .zv{ color:#8592a0; width:38px; text-align:right; }
@@ -287,7 +291,7 @@ header .ico{ font-size:13px; }
 <div id="app">
   <header>
     <div class="brand"><span class="mark"><i></i><i></i><i></i><i></i></span><span class="btxt">FACTORY LAYOUT<span class="sub">3D PLANNING STUDIO</span></span></div>
-    <div class="projchip"><span class="savedot"></span>项目：三维模拟布局图</div>
+    <div class="projchip"><span class="savedot"></span>项目：三维模拟布局图 <b id="verTag" style="color:#2f7fb8;font-weight:700;margin-left:4px">v40</b></div>
     <div class="grow"></div>
     <button class="topbtn" id="btnImportModel">⬆ 导入模型</button>
     <button class="topbtn" id="btnImportDxf">⬒ 导入CAD</button>
@@ -493,6 +497,7 @@ header .ico{ font-size:13px; }
 <script>
 (function(){
 'use strict';
+window.__appVersion='v40';
 var $=function(s){return document.querySelector(s)};
 var vp=$('#viewport');
 function toast(t,ms){var e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast._t);toast._t=setTimeout(function(){e.style.display='none';},ms||2200);}
@@ -541,7 +546,47 @@ var LIB=[
   {key:'fwin2',g:'build',name:'落地窗 2.4m',shape:'floorwin',icon:'#7fb8c9',w:2.4,d:0.12,h:2.4},
   {key:'fwin3',g:'build',name:'落地窗 3.0m',shape:'floorwin',icon:'#7fb8c9',w:3,d:0.12,h:2.6},
   {key:'fwinpano',g:'build',name:'全景落地窗',shape:'floorwin',icon:'#8fc6d4',w:4,d:0.12,h:2.8},
-  {key:'stair',g:'build',name:'楼梯',shape:'stair',icon:'#94a0ad',w:1.2,d:3,h:1.8}
+  {key:'stair',g:'build',name:'楼梯',shape:'stair',icon:'#94a0ad',w:1.2,d:3,h:1.8},
+  /* ---- v40 仓储 / 立库设备 ---- */
+  {key:'rack_heavy',g:'storage',name:'重型货架',shape:'rack',icon:'#8d7fae',w:2,d:1,h:3},
+  {key:'rack_flow',g:'storage',name:'流利式货架',shape:'racklight',icon:'#9a8fbd',w:2,d:0.6,h:1.8},
+  {key:'stacker',g:'storage',name:'堆垛机',shape:'stacker',icon:'#7d8fb0',w:1.4,d:1.4,h:6},
+  {key:'shuttle',g:'storage',name:'穿梭车',shape:'shuttle',icon:'#7f9db5',w:1.2,d:0.8,h:0.35},
+  {key:'lift',g:'storage',name:'提升机',shape:'lift',icon:'#8a97a8',w:1.8,d:1.6,h:3.5},
+  {key:'roller',g:'storage',name:'滚筒输送线',shape:'roller',icon:'#b0a06f',w:3,d:0.8,h:0.85},
+  {key:'belt',g:'storage',name:'皮带输送线',shape:'belt',icon:'#a8a678',w:3,d:0.8,h:0.85},
+  {key:'agv',g:'storage',name:'AGV 小车',shape:'agv',icon:'#d09a4e',w:0.9,d:0.65,h:0.35},
+  {key:'dock',g:'storage',name:'装卸站台',shape:'dock',icon:'#9a9484',w:2.2,d:1.8,h:1.1},
+  /* ---- v40 工业机器人 ---- */
+  {key:'robot6',g:'robot',name:'六轴机器人',shape:'robot',icon:'#d98b5f',w:1.2,d:1.2,h:1.9},
+  {key:'scara',g:'robot',name:'SCARA 机器人',shape:'scara',icon:'#d9a05f',w:0.9,d:0.9,h:1.4},
+  {key:'delta',g:'robot',name:'并联机器人',shape:'delta',icon:'#cf9a6a',w:1.0,d:1.0,h:2.2},
+  /* ---- v40 安全设施 ---- */
+  {key:'guardrail',g:'safety',name:'安全护栏',shape:'guardrail',icon:'#e0a93c',w:2,d:0.1,h:1.1},
+  {key:'fence',g:'safety',name:'隔离网',shape:'fence',icon:'#d8a548',w:2,d:0.08,h:1.8},
+  {key:'eyewash',g:'safety',name:'洗眼器',shape:'eyewash',icon:'#3f9a6a',w:0.4,d:0.4,h:1.1},
+  {key:'ext',g:'safety',name:'灭火器',shape:'ext',icon:'#cf4a3f',w:0.35,d:0.3,h:0.75},
+  {key:'firebox',g:'safety',name:'消防箱',shape:'firebox',icon:'#c8473c',w:0.7,d:0.25,h:1.0},
+  {key:'gasdet',g:'safety',name:'气体检测仪',shape:'gasdet',icon:'#4a8f9a',w:0.25,d:0.18,h:0.32},
+  /* ---- v40 机电 / 桥架管线（默认离地标高 y，可在属性面板改） ---- */
+  {key:'tray',g:'mep',name:'电缆桥架',shape:'tray',icon:'#7f8fa0',w:4,d:0.4,h:0.15,y:3.0},
+  {key:'busway',g:'mep',name:'母线槽',shape:'busway',icon:'#8a94a0',w:4,d:0.3,h:0.25,y:3.2},
+  {key:'pipe',g:'mep',name:'工艺管道',shape:'pipe',icon:'#8fa6b8',w:4,d:0.35,h:0.35,y:2.6},
+  {key:'duct',g:'mep',name:'通风风管',shape:'duct',icon:'#9aa8b5',w:4,d:0.6,h:0.4,y:3.4},
+  {key:'panelbox',g:'mep',name:'配电箱',shape:'panelbox',icon:'#8f9aa6',w:0.6,d:0.25,h:0.8,y:1.2},
+  {key:'ahu',g:'mep',name:'空调机组',shape:'ahu',icon:'#8aa0b0',w:2,d:1.2,h:2.0},
+  {key:'pump',g:'mep',name:'水泵',shape:'pump',icon:'#6f90a8',w:0.6,d:0.35,h:0.6},
+  /* ---- v40 作业人员 ---- */
+  {key:'p_stand',g:'person',name:'站立人员',shape:'p_stand',icon:'#e08a4a',w:0.5,d:0.35,h:1.72},
+  {key:'p_walk',g:'person',name:'行走人员',shape:'p_walk',icon:'#e08a4a',w:0.55,d:0.55,h:1.72},
+  {key:'p_work',g:'person',name:'操作人员',shape:'p_work',icon:'#e08a4a',w:0.55,d:0.62,h:1.72},
+  {key:'p_sit',g:'person',name:'坐姿人员',shape:'p_sit',icon:'#e08a4a',w:0.55,d:0.6,h:1.32},
+  {key:'p_crouch',g:'person',name:'蹲姿人员',shape:'p_crouch',icon:'#e08a4a',w:0.55,d:0.62,h:1.15},
+  /* ---- v40 区域规划（平面块，不计入设备占地） ---- */
+  {key:'zone',g:'zone',name:'分区块',shape:'zone',icon:'#8fb6c9',w:4,d:3,h:0.03},
+  {key:'aisle',g:'zone',name:'通道',shape:'aisle',icon:'#c9b48f',w:8,d:1.5,h:0.02},
+  {key:'arrow',g:'zone',name:'流向箭头',shape:'arrow',icon:'#c99a5f',w:2,d:0.6,h:0.04},
+  {key:'hazard',g:'zone',name:'危险区域',shape:'hazard',icon:'#e0b04a',w:3,d:2,h:0.03}
 ];
 var CUSTOM_KEY='layout_custom_lib_v3',CUSTOM_CATS_KEY='layout_custom_cats_v1',GROUP_NAMES_KEY='layout_group_names_v1';
 try{var custom=JSON.parse(localStorage.getItem(CUSTOM_KEY)||'[]');}catch(e){var custom=[];}
@@ -560,6 +605,391 @@ function disposeMesh(root){
     var ms=n.material?(Array.isArray(n.material)?n.material:[n.material]):[];
     ms.forEach(function(m){if(!m)return;if(m.map)m.map.dispose();m.dispose();});
   });
+}
+/* ============ v40：工业构件程序化建模（仓储 / 机器人 / 安全 / 机电 / 人员 / 区域） ============ */
+function buildIndShape(type,w,d,h,color){
+  var g=new THREE.Group(), base=new THREE.Color(color||'#6f8fb0');
+  function shade(f){var c=base.clone();c.offsetHSL(0,0,f);return c;}
+  function add(m){m.castShadow=true;m.receiveShadow=true;g.add(m);return m;}
+  function box(w2,h2,d2,c,x,y,z,opt){var m=new THREE.Mesh(new THREE.BoxGeometry(Math.max(w2,0.006),Math.max(h2,0.006),Math.max(d2,0.006)),mat(c,opt));m.position.set(x||0,y||0,z||0);return add(m);}
+  function cyl(rt,rb,hh,c,x,y,z,opt,seg){var m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,Math.max(hh,0.006),seg||14),mat(c,opt));m.position.set(x||0,y||0,z||0);return add(m);}
+  function sph(r,c,x,y,z,opt){var m=new THREE.Mesh(new THREE.SphereGeometry(r,14,10),mat(c,opt));m.position.set(x||0,y||0,z||0);return add(m);}
+  function seg(ax,ay,az,bx,by,bz,r,c,opt){
+    var dx=bx-ax,dy=by-ay,dz=bz-az,len=Math.sqrt(dx*dx+dy*dy+dz*dz)||0.001;
+    var m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,len,10),mat(c,opt));
+    m.position.set((ax+bx)/2,(ay+by)/2,(az+bz)/2);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(dx/len,dy/len,dz/len));
+    return add(m);
+  }
+  var dark=new THREE.Color('#4a5560'), steel=new THREE.Color('#9aa6b2'), yellow=new THREE.Color('#e2b23c'), red=new THREE.Color('#c8473c');
+  var r0=Math.max(0.02,Math.min(w,d)*0.03);
+  switch(type){
+    /* ---------- 作业人员 ---------- */
+    case 'p_stand': case 'p_walk': case 'p_work': case 'p_sit': case 'p_crouch': {
+      var pose=type.slice(2), skin=new THREE.Color('#e6b992'), pants=new THREE.Color('#46566a'), helm=new THREE.Color('#f0c24a'), shoe=new THREE.Color('#2f3a45'), vest=shade(0.02);
+      var ar=Math.max(0.035,w*0.072), lr=Math.max(0.05,w*0.085);
+      function helmet(y,z){var hm=sph(w*0.22,helm,0,y,z);hm.scale.set(1,0.72,1.05);box(w*0.34,w*0.035,d*0.22,helm,0,y-w*0.01,z+d*0.12);}
+      if(pose==='sit'){
+        var hip=h*0.36, kz=d*0.34;
+        [-1,1].forEach(function(sg){
+          seg(sg*w*0.14,hip,-d*0.12,sg*w*0.14,hip,kz,lr,pants);
+          seg(sg*w*0.14,hip,kz,sg*w*0.14,lr*0.6,kz,lr,pants);
+          box(w*0.17,lr*1.3,d*0.25,shoe,sg*w*0.14,lr*0.4,kz+d*0.06);
+        });
+        box(w*0.64,h*0.34,d*0.42,vest,0,h*0.63,-d*0.14);
+        box(w*0.66,h*0.035,d*0.44,new THREE.Color('#eef2f5'),0,h*0.58,-d*0.14);
+        [-1,1].forEach(function(sg){
+          seg(sg*w*0.30,h*0.74,-d*0.14,sg*w*0.26,h*0.52,d*0.10,ar*0.85,shade(-0.04));
+          sph(ar*1.1,skin,sg*w*0.26,h*0.51,d*0.12);
+        });
+        sph(w*0.185,skin,0,h*0.86,-d*0.14);
+        helmet(h*0.90,-d*0.14);
+        break;
+      }
+      if(pose==='crouch'){
+        var hip2=h*0.40, kz2=d*0.36;
+        [-1,1].forEach(function(sg){
+          seg(sg*w*0.15,hip2,-d*0.05,sg*w*0.16,hip2*0.82,kz2,lr,pants);
+          seg(sg*w*0.16,hip2*0.82,kz2,sg*w*0.16,lr*0.6,kz2,lr,pants);
+          box(w*0.17,lr*1.3,d*0.25,shoe,sg*w*0.16,lr*0.4,kz2+d*0.06);
+        });
+        box(w*0.64,h*0.34,d*0.42,vest,0,h*0.62,-d*0.02);
+        box(w*0.66,h*0.035,d*0.44,new THREE.Color('#eef2f5'),0,h*0.57,-d*0.02);
+        [-1,1].forEach(function(sg){
+          seg(sg*w*0.30,h*0.70,-d*0.02,sg*w*0.28,h*0.48,d*0.36,ar*0.85,shade(-0.04));
+          sph(ar*1.1,skin,sg*w*0.28,h*0.47,d*0.38);
+        });
+        sph(w*0.185,skin,0,h*0.84,d*0.02);
+        helmet(h*0.88,d*0.02);
+        break;
+      }
+      [-1,1].forEach(function(sg){
+        if(pose==='walk'){
+          seg(sg*w*0.11,h*0.47,0,sg*w*0.11,lr*0.7,-d*0.30*sg,lr,pants);
+          box(w*0.17,lr*1.3,d*0.25,shoe,sg*w*0.11,lr*0.4,-d*0.30*sg+d*0.05*sg);
+        }else{
+          seg(sg*w*0.11,h*0.47,0,sg*w*0.12,lr*0.6,0,lr,pants);
+          box(w*0.17,lr*1.3,d*0.25,shoe,sg*w*0.12,lr*0.4,d*0.04);
+        }
+      });
+      box(w*0.64,h*0.36,d*0.42,vest,0,h*0.66,0);
+      box(w*0.66,h*0.035,d*0.44,new THREE.Color('#eef2f5'),0,h*0.62,0);
+      [-1,1].forEach(function(sg){
+        if(pose==='work'){
+          seg(sg*w*0.30,h*0.82,0,sg*w*0.27,h*0.76,d*0.40,ar*0.85,shade(-0.04));
+          sph(ar*1.1,skin,sg*w*0.27,h*0.75,d*0.42);
+        }else if(pose==='walk'){
+          seg(sg*w*0.30,h*0.82,0,sg*w*0.32,h*0.56,d*0.22*sg,ar*0.85,shade(-0.04));
+          sph(ar*1.1,skin,sg*w*0.32,h*0.55,d*0.22*sg);
+        }else{
+          seg(sg*w*0.30,h*0.82,0,sg*w*0.34,h*0.50,0,ar*0.85,shade(-0.04));
+          sph(ar*1.1,skin,sg*w*0.34,h*0.49,0);
+        }
+      });
+      sph(w*0.19,skin,0,h*0.93,0);
+      helmet(h*0.965,0);
+      break;
+    }
+    /* ---------- 工业机器人 ---------- */
+    case 'robot': {
+      cyl(w*0.32,w*0.36,h*0.10,dark,0,h*0.05,0,{metalness:0.3});
+      cyl(w*0.24,w*0.28,h*0.20,shade(-0.03),0,h*0.20,0,{roughness:0.5});
+      sph(w*0.17,dark,0,h*0.34,0);
+      seg(0,h*0.34,0,0,h*0.62,d*0.06,w*0.085,shade(0.03),{roughness:0.45});
+      sph(w*0.125,dark,0,h*0.62,d*0.06);
+      seg(0,h*0.62,d*0.06,0,h*0.80,d*0.42,w*0.07,shade(0.0),{roughness:0.45});
+      sph(w*0.10,dark,0,h*0.80,d*0.42);
+      cyl(w*0.075,w*0.075,h*0.14,dark,0,h*0.73,d*0.42);
+      cyl(w*0.05,w*0.05,h*0.12,steel,0,h*0.63,d*0.42,{metalness:0.5});
+      box(w*0.12,0.03,0.05,steel,0,h*0.56,d*0.42,{metalness:0.5});
+      break;
+    }
+    case 'scara': {
+      cyl(w*0.30,w*0.34,h*0.10,dark,0,h*0.05,0,{metalness:0.3});
+      cyl(w*0.17,w*0.20,h*0.62,shade(-0.02),0,h*0.41,0,{roughness:0.5});
+      sph(w*0.11,dark,0,h*0.76,0);
+      box(w*0.62,h*0.09,d*0.22,shade(0.04),w*0.26,h*0.80,0,{roughness:0.45});
+      sph(w*0.09,dark,w*0.55,h*0.80,0);
+      box(w*0.56,h*0.08,d*0.18,shade(0.10),w*0.52,h*0.72,d*0.16,{roughness:0.45});
+      cyl(w*0.05,w*0.05,h*0.32,steel,w*0.76,h*0.54,d*0.16,{metalness:0.5});
+      cyl(w*0.09,w*0.09,h*0.05,dark,w*0.76,h*0.37,d*0.16,{metalness:0.4});
+      break;
+    }
+    case 'delta': {
+      cyl(w*0.46,w*0.46,h*0.06,dark,0,h*0.94,0,{metalness:0.3});
+      for(var di=0;di<3;di++){
+        var da=di*Math.PI*2/3+Math.PI/6, ca=Math.cos(da), sa=Math.sin(da);
+        seg(ca*w*0.40,h*0.92,sa*w*0.40,ca*w*0.26,h*0.62,sa*w*0.26,w*0.028,shade(0.02),{roughness:0.45});
+        seg(ca*w*0.26,h*0.62,sa*w*0.26,ca*w*0.09,h*0.44,sa*w*0.09,w*0.022,steel,{metalness:0.4});
+      }
+      cyl(w*0.12,w*0.12,h*0.08,shade(-0.02),0,h*0.42,0);
+      cyl(w*0.04,w*0.04,h*0.12,dark,0,h*0.35,0,{metalness:0.4});
+      cyl(w*0.05,w*0.05,h*0.14,steel,0,h*1.0,0,{metalness:0.4});
+      break;
+    }
+    /* ---------- 仓储 / 立库 ---------- */
+    case 'rack': {
+      var up=Math.max(0.06,w*0.04);
+      [[-1,-1],[1,-1],[1,1],[-1,1]].forEach(function(pt){
+        box(up,h,up,shade(-0.10),pt[0]*(w/2-up/2),h/2,pt[1]*(d/2-up/2),{metalness:0.35,roughness:0.5});
+      });
+      var lvs=[0.14,h*0.52,h-0.14];
+      lvs.forEach(function(y){
+        box(w-0.05,0.04,d-0.05,shade(0.10),0,y,0,{roughness:0.7});
+        box(w,0.075,0.05,shade(-0.16),0,y-0.055,d/2-0.03,{metalness:0.4});
+        box(w,0.075,0.05,shade(-0.16),0,y-0.055,-d/2+0.03,{metalness:0.4});
+        var bays=Math.max(1,Math.round(w/1.0));
+        for(var b=1;b<bays;b++)box(0.05,0.04,d-0.08,shade(-0.12),-w/2+w*b/bays,y+0.04,0,{metalness:0.3});
+      });
+      break;
+    }
+    case 'racklight': {
+      var up2=0.05;
+      [[-1,-1],[1,-1],[1,1],[-1,1]].forEach(function(pt){box(up2,h,up2,shade(-0.10),pt[0]*(w/2-up2/2),h/2,pt[1]*(d/2-up2/2),{metalness:0.3});});
+      box(w-0.04,h-0.12,0.025,shade(0.16),0,h/2,-d/2+0.03,{roughness:0.75});
+      [0.15,0.15+(h-0.3)/3,0.15+2*(h-0.3)/3,h-0.12].forEach(function(y){box(w-0.06,0.035,d-0.04,shade(0.08),0,y,0,{roughness:0.7});});
+      break;
+    }
+    case 'stacker': {
+      box(w*0.7,0.06,d*0.05,dark,0,0.03,d*0.38,{metalness:0.4});
+      box(w*0.7,0.06,d*0.05,dark,0,0.03,-d*0.38,{metalness:0.4});
+      box(w*0.10,h,d*0.16,shade(-0.04),-w*0.18,h/2,0);
+      box(w*0.10,h,d*0.16,shade(-0.04),w*0.18,h/2,0);
+      box(w*0.46,0.08,d*0.18,shade(0.02),0,h*0.12,0);
+      box(w*0.46,0.10,d*0.18,shade(0.02),0,h-0.05,0);
+      box(w*0.62,h*0.06,d*0.36,shade(0.10),0,h*0.46,0,{metalness:0.2});
+      box(w*0.08,h*0.04,d*0.72,shade(0.04),-w*0.18,h*0.44,d*0.36,{metalness:0.3});
+      box(w*0.08,h*0.04,d*0.72,shade(0.04),w*0.18,h*0.44,d*0.36,{metalness:0.3});
+      box(w*0.2,h*0.30,d*0.2,dark,-w*0.36,h*0.15,0);
+      break;
+    }
+    case 'shuttle': {
+      box(w,h*0.55,d,shade(0),0,h*0.42,0);
+      box(w*0.96,h*0.16,d*0.94,shade(-0.12),0,h*0.10,0);
+      var nr=Math.max(3,Math.round(d/0.14));
+      for(var r=0;r<nr;r++){
+        var zz=-d/2+d*(r+0.5)/nr;
+        var ro=new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.035,w*0.9,8),mat(steel,{metalness:0.5}));
+        ro.rotation.z=Math.PI/2;ro.position.set(0,h*0.84,zz);add(ro);
+      }
+      box(w*0.5,h*0.05,d*0.5,shade(0.12),0,h*0.88,0);
+      break;
+    }
+    case 'lift': {
+      [[-1,-1],[1,-1],[1,1],[-1,1]].forEach(function(pt){box(0.08,h,0.08,shade(-0.08),pt[0]*(w/2-0.04),h/2,pt[1]*(d/2-0.04),{metalness:0.35});});
+      box(w,0.08,0.08,shade(-0.04),0,h-0.04,-d/2+0.04);
+      box(w,0.08,0.08,shade(-0.04),0,h-0.04,d/2-0.04);
+      box(0.08,0.08,d,shade(-0.04),w/2-0.04,h-0.04,0);
+      box(0.08,0.08,d,shade(-0.04),-w/2+0.04,h-0.04,0);
+      box(w*0.84,h*0.06,d*0.84,shade(0.12),0,h*0.45,0,{metalness:0.2});
+      box(w*0.84,0.05,d*0.06,shade(0.02),0,h*0.50,d*0.39);
+      box(w*0.84,0.05,d*0.06,shade(0.02),0,h*0.50,-d*0.39);
+      box(w*0.42,h*0.10,d*0.4,dark,0,h*0.94,-d*0.2);
+      break;
+    }
+    case 'roller': {
+      var yc=h*0.88;
+      [-1,1].forEach(function(sg){box(w,0.10,0.06,shade(-0.05),0,yc,sg*(d/2-0.03),{metalness:0.3});});
+      [[-1,-1],[1,-1],[1,1],[-1,1]].forEach(function(pt){box(0.06,yc,0.06,shade(-0.12),pt[0]*(w/2-0.03),yc/2,pt[1]*(d/2-0.05),{metalness:0.35});});
+      var nR=Math.max(3,Math.round(w/0.2));
+      for(var ri=0;ri<nR;ri++){
+        var ro2=new THREE.Mesh(new THREE.CylinderGeometry(0.038,0.038,d-0.10,8),mat(steel,{metalness:0.55,roughness:0.35}));
+        ro2.rotation.x=Math.PI/2;ro2.position.set(-w/2+0.06+ri*(w-0.12)/(nR-1),yc+0.02,0);add(ro2);
+      }
+      break;
+    }
+    case 'belt': {
+      var yb=h*0.88;
+      [-1,1].forEach(function(sg){box(w,0.12,0.05,shade(-0.06),0,yb,sg*(d/2-0.025),{metalness:0.3});});
+      [[-1,-1],[1,-1],[1,1],[-1,1]].forEach(function(pt){box(0.06,yb,0.06,shade(-0.12),pt[0]*(w/2-0.03),yb/2,pt[1]*(d/2-0.05),{metalness:0.35});});
+      box(w-0.04,0.035,d-0.08,shade(0.16),0,yb+0.02,0,{roughness:0.85});
+      [-1,1].forEach(function(sg){
+        var rl=new THREE.Mesh(new THREE.CylinderGeometry(0.055,0.055,d-0.10,12),mat(steel,{metalness:0.5}));
+        rl.rotation.x=Math.PI/2;rl.position.set(sg*(w/2-0.02),yb+0.01,0);add(rl);
+      });
+      break;
+    }
+    case 'agv': {
+      box(w,h*0.62,d,shade(0),0,h*0.45,0);
+      box(w*0.96,h*0.14,d*0.96,shade(-0.14),0,h*0.11,0);
+      box(w*0.84,h*0.05,d*0.84,shade(0.12),0,h*0.78,0);
+      cyl(w*0.12,w*0.12,h*0.12,yellow,0,h*0.92,0);
+      box(w*0.72,h*0.10,0.03,shade(-0.2),0,h*0.55,d/2+0.01);
+      cyl(0.05,0.05,0.04,dark,0,h*0.40,d/2+0.02);
+      break;
+    }
+    case 'dock': {
+      box(w,h,d,shade(0),0,h/2,0);
+      box(w*0.94,0.05,d*0.06,yellow,0,h+0.01,-d/2+0.10);
+      box(w*0.30,h*0.66,d*0.02,dark,-w*0.20,h*0.5,d/2+0.01);
+      box(w*0.30,h*0.09,d*0.03,yellow,w*0.26,h*0.32,d/2+0.01);
+      box(w*0.30,h*0.09,d*0.03,dark,w*0.26,h*0.21,d/2+0.01);
+      box(w*0.30,h*0.09,d*0.03,yellow,w*0.26,h*0.10,d/2+0.01);
+      break;
+    }
+    /* ---------- 机电 / 桥架管线 ---------- */
+    case 'tray': {
+      box(w,0.02,d,shade(-0.05),0,0.02,0);
+      [-1,1].forEach(function(sg){box(w,h,d*0.05,shade(0.04),0,h/2,sg*(d/2-d*0.03),{metalness:0.3});});
+      var nT=Math.max(2,Math.round(w/0.3));
+      for(var ti=0;ti<nT;ti++)box(0.03,0.025,d-0.02,shade(-0.14),-w/2+0.15+ti*(w-0.3)/(nT-1),0.04,0,{metalness:0.3});
+      break;
+    }
+    case 'busway': {
+      box(w,h*0.86,d,shade(0),0,h*0.5,0,{metalness:0.25});
+      var nB=Math.max(1,Math.round(w/1.2));
+      for(var bi=0;bi<=nB;bi++)box(0.10,h,d*1.12,shade(-0.10),-w/2+bi*(w/nB),h*0.5,0,{metalness:0.35});
+      break;
+    }
+    case 'pipe': {
+      var R=d/2;
+      var pm=new THREE.Mesh(new THREE.CylinderGeometry(R,R,w,16),mat(steel,{metalness:0.45,roughness:0.4}));
+      pm.rotation.z=Math.PI/2;pm.position.set(0,h/2,0);add(pm);
+      var nF=Math.max(1,Math.round(w/2));
+      for(var fi=0;fi<=nF;fi++){
+        var fl=new THREE.Mesh(new THREE.CylinderGeometry(R*1.22,R*1.22,0.06,16),mat(shade(-0.12),{metalness:0.4}));
+        fl.rotation.z=Math.PI/2;fl.position.set(fi===0?-w/2+0.03:(fi===nF?w/2-0.03:-w/2+fi*(w/nF)),h/2,0);add(fl);
+      }
+      break;
+    }
+    case 'duct': {
+      box(w,h,d,shade(0.02),0,h/2,0,{metalness:0.2,roughness:0.5});
+      var nD=Math.max(1,Math.round(w/1.5));
+      for(var dk=0;dk<=nD;dk++)box(0.05,h*1.10,d*1.10,shade(-0.14),-w/2+0.025+dk*(w-0.05)/nD,h/2,0,{metalness:0.3});
+      break;
+    }
+    case 'panelbox': {
+      box(w,h,d,shade(0),0,h/2,0);
+      box(w*0.86,h*0.86,0.02,shade(-0.10),0,h/2,d/2+0.006);
+      box(w*0.10,h*0.05,d*0.12,yellow,-w*0.32,h*0.78,d/2+0.02);
+      sph(Math.max(0.018,w*0.035),red,0,h*0.78,d/2+0.02);
+      box(0.03,h*0.14,0.03,dark,w*0.34,h*0.42,d/2+0.02,{metalness:0.5});
+      break;
+    }
+    case 'ahu': {
+      box(w,h,d,shade(0),0,h/2,0,{metalness:0.15});
+      box(w*0.97,h*0.10,d*1.02,shade(-0.10),0,h*0.96,0);
+      var lvN=Math.max(3,Math.round(w/0.35));
+      for(var li=0;li<lvN;li++)box(w*0.012,h*0.42,d*0.02,shade(-0.2),-w/2+0.12+li*(w-0.24)/(lvN-1),h*0.30,d/2+0.01,{metalness:0.3});
+      var fan=new THREE.Mesh(new THREE.CylinderGeometry(h*0.2,h*0.2,0.04,20),mat(shade(-0.14),{metalness:0.3}));
+      fan.rotation.x=Math.PI/2;fan.position.set(w*0.26,h*0.70,d/2+0.02);add(fan);
+      box(w*0.07,h*0.30,d*0.04,shade(0.1),-w*0.30,h*0.72,d/2+0.02);
+      break;
+    }
+    case 'pump': {
+      box(w,h*0.16,d*1.1,dark,0,h*0.08,0,{metalness:0.2});
+      var pv=new THREE.Mesh(new THREE.CylinderGeometry(h*0.30,h*0.30,d*0.5,16),mat(shade(0.04),{metalness:0.35}));
+      pv.rotation.x=Math.PI/2;pv.position.set(w*0.05,h*0.46,-d*0.18);add(pv);
+      var pmt=new THREE.Mesh(new THREE.CylinderGeometry(h*0.20,h*0.20,w*0.42,16),mat(shade(-0.06),{metalness:0.35}));
+      pmt.rotation.z=Math.PI/2;pmt.position.set(-w*0.14,h*0.46,d*0.2);add(pmt);
+      cyl(h*0.09,h*0.09,h*0.30,steel,w*0.14,h*0.72,d*0.05,{metalness:0.5});
+      break;
+    }
+    /* ---------- 安全设施 ---------- */
+    case 'guardrail': {
+      var postN=Math.max(2,Math.round(w/1.5)+1);
+      for(var pi=0;pi<postN;pi++){
+        var px=-w/2+0.03+pi*(w-0.06)/(postN-1);
+        box(0.07,h,0.07,shade(-0.06),px,h/2,0,{metalness:0.35});
+        box(0.16,0.025,0.20,shade(-0.14),px,0.012,0,{metalness:0.3});
+      }
+      box(w,0.07,0.06,shade(0.04),0,h-0.045,0,{metalness:0.3});
+      box(w,0.05,0.05,shade(0),0,h*0.55,0,{metalness:0.3});
+      box(w,0.12,0.03,shade(-0.10),0,0.07,0,{metalness:0.25});
+      break;
+    }
+    case 'fence': {
+      var fN=Math.max(2,Math.round(w/0.9)+1);
+      for(var fk=0;fk<fN;fk++){
+        var fx=-w/2+0.03+fk*(w-0.06)/(fN-1);
+        box(0.055,h,0.055,shade(-0.08),fx,h/2,0,{metalness:0.3});
+      }
+      box(w,0.05,0.04,shade(0),0,h-0.03,0,{metalness:0.3});
+      box(w,0.05,0.04,shade(0),0,0.10,0,{metalness:0.3});
+      var pane=new THREE.Mesh(new THREE.PlaneGeometry(w-0.08,h-0.22),new THREE.MeshBasicMaterial({color:base.getHex(),transparent:true,opacity:0.16,side:THREE.DoubleSide,depthWrite:false}));
+      pane.position.set(0,h/2,0);g.add(pane);
+      for(var qh=1;qh<=3;qh++)box(w-0.08,0.02,0.02,shade(-0.06),0,0.10+qh*(h-0.22)/4,0,{metalness:0.3});
+      break;
+    }
+    case 'eyewash': {
+      cyl(w*0.42,w*0.46,0.04,dark,0,0.02,0);
+      cyl(w*0.10,w*0.12,h*0.72,shade(0),0,h*0.36,0,{metalness:0.3});
+      cyl(w*0.30,w*0.26,h*0.08,steel,0,h*0.76,0,{metalness:0.5});
+      [-1,1].forEach(function(sg){cyl(w*0.07,w*0.07,0.06,dark,sg*w*0.12,h*0.84,0,{metalness:0.3});});
+      box(w*0.7,h*0.22,0.02,new THREE.Color('#2f8f5b'),0,h*0.55,d*0.16);
+      box(w*0.45,h*0.05,0.025,new THREE.Color('#ffffff'),0,h*0.57,d*0.175);
+      break;
+    }
+    case 'ext': {
+      cyl(w*0.34,w*0.34,h*0.68,red,0,h*0.34,0,{roughness:0.4});
+      cyl(w*0.20,w*0.30,h*0.03,dark,0,h*0.70,0);
+      cyl(w*0.10,w*0.10,h*0.12,dark,0,h*0.78,0);
+      box(w*0.44,h*0.05,d*0.12,dark,0,h*0.86,0);
+      box(w*0.05,h*0.05,d*0.5,dark,w*0.2,h*0.80,d*0.2,{metalness:0.3});
+      box(w*0.22,h*0.10,d*0.02,new THREE.Color('#f2e6c8'),0,h*0.46,d*0.35);
+      break;
+    }
+    case 'firebox': {
+      box(w,h,d,red,0,h/2,0,{roughness:0.45});
+      box(w*0.74,h*0.78,0.02,new THREE.Color('#f4d9d6'),0,h*0.50,d/2+0.01);
+      box(w*0.74,h*0.05,0.025,shade(-0.2),0,h*0.70,d/2+0.02);
+      cyl(w*0.12,w*0.12,0.03,dark,0,h*0.30,d/2+0.02,{metalness:0.4});
+      break;
+    }
+    case 'gasdet': {
+      box(w,h*0.86,d,shade(0),0,h*0.43,0);
+      box(w*0.70,h*0.30,0.015,new THREE.Color('#1d2a33'),0,h*0.55,d/2+0.008);
+      box(w*0.40,h*0.05,0.02,new THREE.Color('#7fd6b0'),0,h*0.55,d/2+0.016);
+      cyl(w*0.18,w*0.18,h*0.16,new THREE.Color('#d9483c'),0,h*0.92,0,{roughness:0.4});
+      cyl(w*0.16,w*0.16,h*0.05,dark,0,h*0.05,0);
+      break;
+    }
+    /* ---------- 区域规划（平面块） ---------- */
+    case 'zone': {
+      var zc=base.getHex();
+      var zpl=new THREE.Mesh(new THREE.BoxGeometry(w,0.02,d),new THREE.MeshBasicMaterial({color:zc,transparent:true,opacity:0.22,depthWrite:false}));
+      zpl.position.set(0,0.02,0);g.add(zpl);
+      var zp=[new THREE.Vector3(-w/2,0.05,-d/2),new THREE.Vector3(w/2,0.05,-d/2),new THREE.Vector3(w/2,0.05,d/2),new THREE.Vector3(-w/2,0.05,d/2),new THREE.Vector3(-w/2,0.05,-d/2)];
+      g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(zp),new THREE.LineBasicMaterial({color:zc,transparent:true,opacity:0.95})));
+      [[-1,-1],[1,-1],[1,1],[-1,1]].forEach(function(pt){
+        box(0.28,0.012,0.05,zc,pt[0]*(w/2-0.14),0.05,pt[1]*(d/2-0.03));
+        box(0.05,0.012,0.28,zc,pt[0]*(w/2-0.03),0.05,pt[1]*(d/2-0.14));
+      });
+      break;
+    }
+    case 'hazard': {
+      var hc=base.getHex();
+      var hz=new THREE.Mesh(new THREE.BoxGeometry(w,0.015,d),new THREE.MeshBasicMaterial({color:hc,transparent:true,opacity:0.24,depthWrite:false}));
+      hz.position.y=0.02;g.add(hz);
+      var nH=Math.max(4,Math.round(w/0.5));
+      for(var hi=0;hi<nH;hi++){
+        var stb=box(0.10,0.012,d*0.9,new THREE.Color('#3a3f45'),-w/2+0.25+hi*(w-0.5)/(nH-1),0.04,0);
+        stb.rotation.y=Math.PI/4;
+      }
+      break;
+    }
+    case 'aisle': {
+      var ac=base.getHex();
+      var apl=new THREE.Mesh(new THREE.BoxGeometry(w,0.012,d),new THREE.MeshBasicMaterial({color:ac,transparent:true,opacity:0.18,depthWrite:false}));
+      apl.position.y=0.02;g.add(apl);
+      [-1,1].forEach(function(sg){box(w,0.012,0.06,ac,0,0.035,sg*(d/2-0.03));});
+      var nDash=Math.max(2,Math.round(w/1.0));
+      for(var dk2=0;dk2<nDash;dk2++){
+        var dx2=-w/2+(dk2+0.5)*(w/nDash);
+        box(w/nDash*0.5,0.012,0.05,ac,dx2,0.035,0);
+      }
+      break;
+    }
+    case 'arrow': {
+      var shp=new THREE.Shape(), hw=w/2, hd=d/2, hl=Math.min(w*0.36,d*0.9);
+      shp.moveTo(-hw,-hd*0.30);shp.lineTo(hw-hl,-hd*0.30);shp.lineTo(hw-hl,-hd);shp.lineTo(hw,0);shp.lineTo(hw-hl,hd);shp.lineTo(hw-hl,hd*0.30);shp.lineTo(-hw,hd*0.30);shp.closePath();
+      var am=new THREE.Mesh(new THREE.ShapeGeometry(shp),new THREE.MeshBasicMaterial({color:base.getHex(),transparent:true,opacity:0.88,side:THREE.DoubleSide}));
+      am.rotation.x=-Math.PI/2;am.position.y=0.04;g.add(am);
+      break;
+    }
+    default: return null;
+  }
+  return g;
 }
 function buildShape(type,w,d,h,color){
   var g=new THREE.Group(); var base=new THREE.Color(color||'#6f8fb0');
@@ -731,6 +1161,16 @@ function buildShape(type,w,d,h,color){
         hnd2.position.set(leafW-fr*1.3,fr+leafH*0.5,-leafT/2-fr*0.35);hinge.add(hnd2);
         g.add(hinge);
       })();break;
+    case 'p_stand': case 'p_walk': case 'p_work': case 'p_sit': case 'p_crouch':
+    case 'robot': case 'scara': case 'delta':
+    case 'rack': case 'racklight': case 'stacker': case 'shuttle': case 'lift': case 'roller': case 'belt': case 'agv': case 'dock':
+    case 'tray': case 'busway': case 'pipe': case 'duct': case 'panelbox': case 'ahu': case 'pump':
+    case 'guardrail': case 'fence': case 'eyewash': case 'ext': case 'firebox': case 'gasdet':
+    case 'zone': case 'hazard': case 'aisle': case 'arrow': {
+      var ind=buildIndShape(type,w,d,h,color);
+      if(ind)return ind;
+      box(w,h,d,shade(0),0,h/2,0);break;
+    }
     default: box(w,h,d,shade(0),0,h/2,0);
   }
   var eg=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w,h,d)),new THREE.LineBasicMaterial({color:'#ffffff',transparent:true,opacity:0.16}));g.add(eg);
@@ -890,7 +1330,7 @@ function addObject(cfg){
   if(cfg.root){mesh=cfg.root;}
   else if(shape==='wall'){stub.mount=null;mesh=buildWallMesh(stub);}
   else{mesh=buildShape(shape,w,d,h,cfg.color);}
-  mesh.position.set(cfg.x||0,cfg.mount? (cfg.mount.sill||0):0,cfg.z||0);
+  mesh.position.set(cfg.x||0,cfg.mount? (cfg.mount.sill||0):(cfg.y||0),cfg.z||0);
   mesh.rotation.y=cfg.ry||0;mesh.userData.id=cfg.id;
   mesh.traverse(function(n){if(n.isMesh&&!n.userData.isGlass){n.castShadow=true;n.receiveShadow=true;}});
   var label=makeLabel(cfg.name,cfg.color);label.position.set(0,h+0.28,0);mesh.add(label);mesh.userData.label=label;
@@ -1367,10 +1807,43 @@ function resolveOverlap(recs){
 }
 
 /* ============ 统计 / 指北针 ============ */
+/* v40：构件分类与占地口径
+   设备 = 生产机器 + 仓储立库 + 工业机器人 + 机电设备（桥架/管线/配电/空调/水泵）；不含墙门窗、人员、区域平面块
+   规划面积 = 区域规划里「分区块 / 危险区域 / 暂存区」的宽×深合计；没有规划块时用全部物件外包矩形
+   设备占地率 = 设备占地合计 ÷ 规划面积（外接矩形估算，未去重叠，不作定额依据） */
+var EQUIP_SHAPES={machine:1,rack:1,racklight:1,stacker:1,shuttle:1,lift:1,roller:1,belt:1,agv:1,dock:1,robot:1,scara:1,delta:1,ahu:1,pump:1,panelbox:1,tray:1,busway:1,pipe:1,duct:1};
+var FLAT_SHAPES={zone:1,hazard:1,aisle:1,arrow:1,area:1,rug:1};
+var PERSON_SHAPES={p_stand:1,p_walk:1,p_work:1,p_sit:1,p_crouch:1};
+var BUILD_SHAPES={wall:1,window:1,floorwin:1,door:1};
+function isEquip(o){ if(!o||FLAT_SHAPES[o.shape]||BUILD_SHAPES[o.shape]||PERSON_SHAPES[o.shape])return false; if(EQUIP_SHAPES[o.shape])return true; return (o.g==='work'&&o.shape==='cabinet')||o.g==='storage'||o.g==='robot'||o.g==='mep'; }
+function isPerson(o){ return !!PERSON_SHAPES[o.shape]||o.g==='person'; }
+function isPlanBlock(o){ return o.shape==='zone'||o.shape==='hazard'||o.shape==='area'; }
+function planAreaInfo(){
+  var zs=objects.filter(isPlanBlock), z=0;
+  zs.forEach(function(o){ z+=o.w*o.d; });
+  if(z>0) return {area:z,from:'分区块 '+zs.length+' 块合计',blocks:zs};
+  var box=new THREE.Box3(),n=0;
+  objects.forEach(function(o){ if(FLAT_SHAPES[o.shape]||BUILD_SHAPES[o.shape])return; var b=objectBox(o); if(b&&!b.isEmpty()){box.union(b);n++;} });
+  if(!n) return {area:0,from:'未放置物件',blocks:[]};
+  var sz=new THREE.Vector3(); box.getSize(sz);
+  return {area:sz.x*sz.z,from:'外包矩形 '+sz.x.toFixed(1)+'×'+sz.z.toFixed(1)+' m',blocks:[]};
+}
+function layoutSummary(){
+  var dev=0,devArea=0,zoneArea=0,person=0,fac=0,bld=0;
+  objects.forEach(function(o){
+    var a=o.w*o.d;
+    if(isEquip(o)){dev++;devArea+=a;}
+    else if(isPlanBlock(o)){zoneArea+=a;}
+    else if(isPerson(o))person++;
+    else if(o.g==='home')fac++;
+    else if(BUILD_SHAPES[o.shape]||o.g==='build')bld++;
+  });
+  var pa=planAreaInfo();
+  return {n:objects.length,dev:dev,devArea:devArea,zoneArea:zoneArea,person:person,fac:fac,bld:bld,plan:pa.area,planFrom:pa.from,blocks:pa.blocks,rate:pa.area>0?devArea/pa.area*100:0};
+}
 function updateStats(){
-  var n=objects.length,dev=0,fac=0,area=0;
-  objects.forEach(function(o){if(o.shape==='machine')dev++;if(o.g==='home')fac++;area+=o.w*o.d;});
-  $('#statbar').innerHTML='<b>'+n+'</b> 个建模对象<span class="dot">·</span><b>'+dev+'</b> 台设备<span class="dot">·</span><b>'+fac+'</b> 项家居设施<span class="dot">·</span><b>'+area.toFixed(0)+'</b> m² 占地';
+  var sm=layoutSummary();
+  $('#statbar').innerHTML='<b>'+sm.n+'</b> 个建模对象<span class="dot">·</span><b>'+sm.dev+'</b> 台设备<span class="dot">·</span>设备占地 <b>'+sm.devArea.toFixed(1)+'</b> m²'+(sm.plan>0?'<span class="dot">·</span>占地率 <b>'+sm.rate.toFixed(1)+'%</b>':'')+(sm.person?'<span class="dot">·</span><b>'+sm.person+'</b> 名人员':'');
   if($('#sceneTree'))renderSceneTree();
   if($('#listBody')&&$('#rList')&&$('#rList').style.display!=='none')renderList();
 }
@@ -1854,14 +2327,54 @@ function shapeIcon(shape,c){
     bed:'<path d="M3 18v-6h26v6M3 18h26M6 12V8h8v4"/>',
     plant:'<path d="M16 26v-9M16 17c-6 0-8-4-8-8 6 0 8 4 8 8zm0-3c0-6 3-8 8-8 0 6-3 8-8 8zM11 26h10"/>',
     lamp:'<path d="M11 6h10l4 7H7zM16 13v12M11 25h10"/>',
-    stair:'<path d="M4 25h5v-5h5v-5h5v-5h5"/>'
+    stair:'<path d="M4 25h5v-5h5v-5h5v-5h5"/>',
+    rack:'<path d="M6 4v24M26 4v24M6 10h20M6 17h20M6 24h20"/>',
+    racklight:'<path d="M7 4v24M25 4v24M7 11h18M7 18h18M7 24h18M16 4v24"/>',
+    stacker:'<path d="M10 28V4M22 28V4M10 8h12M10 16h12M7 28h18"/><rect x="13" y="19" width="6" height="4"/>',
+    shuttle:'<rect x="5" y="16" width="22" height="6" rx="2"/><circle cx="10" cy="23" r="2"/><circle cx="22" cy="23" r="2"/><path d="M8 16v-3h16v3"/>',
+    lift:'<path d="M7 28V4h18v24M7 14h18M13 14v-6h6v6"/>',
+    roller:'<path d="M4 14h24M4 14v10M28 14v10M4 22h24"/><circle cx="9" cy="19" r="1.4"/><circle cx="16" cy="19" r="1.4"/><circle cx="23" cy="19" r="1.4"/>',
+    belt:'<path d="M5 14h22a4 4 0 010 8H5a4 4 0 010-8z"/><circle cx="7" cy="18" r="1"/><circle cx="25" cy="18" r="1"/>',
+    agv:'<rect x="5" y="15" width="22" height="8" rx="2"/><path d="M9 15v-4h14v4M12 11v4M20 11v4"/>',
+    dock:'<path d="M4 24h24v4H4zM6 24V12h20v12M12 12v-4h8v4"/>',
+    robot:'<path d="M8 28h16M12 28v-4h8v4M16 24v-6M16 18l8-6"/><circle cx="16" cy="18" r="2.4"/><circle cx="25" cy="11" r="2"/>',
+    scara:'<path d="M8 28h12M14 28V14M14 14h16M22 14v8"/><circle cx="14" cy="14" r="2.2"/>',
+    delta:'<path d="M6 7h20M16 7v3M8 7l6 10M24 7l-6 10M16 17v5"/><circle cx="16" cy="17" r="2"/><path d="M6 7V4M26 7V4"/>',
+    guardrail:'<path d="M4 27V9M28 27V9M4 11h24M4 18h24M4 26h24"/>',
+    fence:'<path d="M5 28V5M15 28V5M25 28V5M3 10h26M3 17h26M3 24h26"/>',
+    eyewash:'<path d="M16 28V12M8 12h16M10 12v-3M22 12v-3M12 20h8M12 20v4M20 20v4"/>',
+    ext:'<rect x="11" y="10" width="10" height="16" rx="2"/><path d="M14 10V6h4v4M16 6v-2M19 9l3-2"/>',
+    firebox:'<rect x="7" y="6" width="18" height="22" rx="1"/><path d="M16 11v8M12 15h8"/>',
+    gasdet:'<rect x="9" y="9" width="14" height="17" rx="2"/><path d="M13 14h6M16 5v4"/>',
+    tray:'<path d="M3 15h26M3 15v4M29 15v4M3 15l3-3M9 15l3-3M15 15l3-3M21 15l3-3M27 15l2-2"/>',
+    busway:'<rect x="3" y="13" width="26" height="6"/><path d="M9 13v6M16 13v6M23 13v6"/>',
+    pipe:'<path d="M3 13h26v6H3zM8 11v10M24 11v10"/>',
+    duct:'<rect x="3" y="11" width="26" height="10"/><path d="M11 11v10M21 11v10"/>',
+    panelbox:'<rect x="7" y="6" width="18" height="22" rx="1"/><path d="M16 6v22M19 16h2"/>',
+    ahu:'<rect x="5" y="7" width="22" height="18" rx="1"/><circle cx="16" cy="16" r="4"/><path d="M16 16h5"/>',
+    pump:'<circle cx="13" cy="18" r="6"/><path d="M19 18h7M13 12V8h5M8 26h16"/>',
+    p_stand:'<circle cx="16" cy="7" r="3"/><path d="M11 12h10v8H11zM12 20v8M20 20v8M11 14l-3 7M21 14l3 7"/>',
+    p_walk:'<circle cx="16" cy="7" r="3"/><path d="M11 12h10v8H11zM13 20l-3 8M19 20l4 8M11 14l-4 4M21 14l4-3"/>',
+    p_work:'<circle cx="16" cy="7" r="3"/><path d="M11 12h10v9H11zM12 21v7M20 21v7M21 14l6 3M10 14l-2 6"/>',
+    p_sit:'<circle cx="16" cy="8" r="3"/><path d="M12 13h8v8h-8zM12 21h12v6M24 21v6M20 14h5"/>',
+    p_crouch:'<circle cx="16" cy="8" r="3"/><path d="M11 13h9v8h-9zM11 21l7-2 2 8M20 21l5 2 1 4"/>',
+    zone:'<rect x="4" y="7" width="24" height="18" rx="1" stroke-dasharray="3 2.5"/><path d="M4 7h6M26 7h-6M4 25h6M26 25h-6"/>',
+    aisle:'<path d="M3 9h26M3 23h26" stroke-dasharray="2 3"/><path d="M8 16h5M15 16h4M21 16h4"/>',
+    arrow:'<path d="M4 16h15M15 10l8 6-8 6"/>',
+    hazard:'<path d="M4 8h24v16H4z"/><path d="M7 22l5-12M13 22l5-12M19 22l5-12"/>'
   }[shape]||'<rect x="6" y="8" width="20" height="16" rx="2"/>';
   return '<svg viewBox="0 0 32 32" fill="none" stroke="'+c+'" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+p+'</svg>';
 }
 var LIB_GROUPS=[
   {g:'work',num:'01',name:'生产设备 / 产线'},
-  {g:'home',num:'02',name:'生活 / 办公设施'},
-  {g:'build',num:'03',name:'建筑 / 通用构件'}
+  {g:'storage',num:'02',name:'仓储 / 立库设备'},
+  {g:'robot',num:'03',name:'工业机器人'},
+  {g:'safety',num:'04',name:'安全设施'},
+  {g:'mep',num:'05',name:'机电 / 桥架管线'},
+  {g:'person',num:'06',name:'作业人员'},
+  {g:'zone',num:'07',name:'区域规划'},
+  {g:'home',num:'08',name:'生活 / 办公设施'},
+  {g:'build',num:'09',name:'建筑 / 通用构件'}
 ];
 var foldedLib={};
 var libImportGroup='mymodels';
@@ -1897,7 +2410,7 @@ function libCard(it,isCustom){
     var n=objects.length;
     var px=Math.round(((n%6-3)*2.2)/snapStep)*snapStep,pz=Math.round((Math.floor(n/6)*2.2-2)/snapStep)*snapStep;
     if(it.type==='model'&&it.modelData){importModelFromData(it.modelData,it.modelFmt,it.name,px,pz,0,function(o){selectOne(o);if($('#side').classList.contains('hidden'))toggleSide(true);});return;}
-    var o=addObject({id:uid++,name:it.name,type:'shape',shape:it.shape||'box',g:['work','home','build'].indexOf(it.g)>=0?it.g:'work',w:it.w,d:it.d,h:it.h,color:it.icon,x:px,z:pz});
+    var o=addObject({id:uid++,name:it.name,type:'shape',shape:it.shape||'box',g:it.g||'work',w:it.w,d:it.d,h:it.h,color:it.icon,x:px,z:pz,y:it.y||0});
     if(isOpen(o)){if(autoSnapOpen(o,3.5))pushHistory();}
     if(o.shape==='wall')refreshWallHoles(o);
     selectOne(o);if($('#side').classList.contains('hidden'))toggleSide(true);
@@ -1969,15 +2482,13 @@ function objType(o){
   if(o.shape==='machine')return{t:'EQ',c:'#e0915b'};
   if(o.type==='model')return{t:'GL',c:'#4a7fb5'};
   if(o.type==='group')return{t:'ASM',c:'#7a6fa3'};
-  if(o.g==='build')return{t:'BLD',c:'#5c7791'};
-  if(o.g==='home')return{t:'FAC',c:'#6f9e8a'};
+  var GM={build:['BLD','#5c7791'],home:['FAC','#6f9e8a'],work:['EQ','#4a7fb5'],storage:['WH','#7b6fa8'],robot:['RB','#d98b5f'],safety:['SF','#c99a2e'],mep:['ME','#5f879e'],person:['HR','#d0783c'],zone:['ZN','#3f8f8a']};
+  if(GM[o.g])return{t:GM[o.g][0],c:GM[o.g][1]};
   return{t:'EQ',c:'#4a7fb5'};
 }
 function renderSceneTree(){
   var box=$('#sceneTree'),q=(($('#sceneSearch').value)||'').trim().toLowerCase();box.innerHTML='';
-  var groups=[
-    {g:'build',n:'建筑钢构'},{g:'work',n:'生产设备 / 产线'},{g:'home',n:'生活 / 办公设施'}
-  ];
+  var groups=[{g:'build',n:'建筑钢构'}].concat(LIB_GROUPS.filter(function(gr){return gr.g!=='build';}).map(function(gr){return {g:gr.g,n:gr.name};}));
   var shown=0;
   groups.forEach(function(gr){
     var list=objects.filter(function(o){return o.g===gr.g&&(!q||o.name.toLowerCase().indexOf(q)>=0);});
@@ -2055,44 +2566,87 @@ function rotateSelection(deg){
   toast('已水平旋转 '+deg+'°'+(list.length>1?'（'+list.length+' 个对象）':''));
 }
 
-/* 面积与设备清单 + BOM + 导出CSV */
+/* 面积与设备清单 + 占地率 + BOM + 导出CSV（v40） */
+var GCOL={work:'#6f8fb0',storage:'#8b7fb5',robot:'#d98b5f',safety:'#d9a441',mep:'#5f879e',person:'#d0783c',zone:'#3f8f8a',home:'#7d9a8e',build:'#8b98a4'};
 function renderList(){
   var box=$('#listBody');
-  var n=objects.length,dev=0,area=0,zoneArea={};
-  var ZN={work:'生产区',home:'生活区',build:'建筑区'};
+  var sm=layoutSummary();
+  var gArea={};
+  objects.forEach(function(o){ var a=o.w*o.d; gArea[o.g]=(gArea[o.g]||0)+a; });
+  // BOM：按「名称 + 外形」归并（不含墙门窗与区域平面块）
+  var bom={};
   objects.forEach(function(o){
-    if(o.shape==='machine')dev++;
-    var a=o.w*o.d;area+=a;
-    zoneArea[o.g]=(zoneArea[o.g]||0)+a;
+    if(FLAT_SHAPES[o.shape]||BUILD_SHAPES[o.shape])return;
+    var k=o.name+'|'+o.shape;
+    var b=bom[k]||(bom[k]={n:o.name,shape:o.shape,q:0,a:0,color:o.color,g:o.g});
+    b.q++; b.a+=o.w*o.d;
   });
-  // BOM 按名称聚合
-  var bom={};objects.forEach(function(o){bom[o.name]=(bom[o.name]||0)+1;});
-  var bomArr=Object.keys(bom).map(function(k){return{n:k,q:bom[k],c:(objects.filter(function(o){return o.name===k;})[0]||{}).color||'#6f8fb0'};});
-  bomArr.sort(function(a,b){return b.q-a.q;});
-  var maxZone=Math.max.apply(null,Object.keys(ZN).map(function(g){return zoneArea[g]||0;}).concat([1]));
-  var zoneHtml=Object.keys(ZN).map(function(g){
-    var v=zoneArea[g]||0,col={work:'#6f8fb0',home:'#7d9a8e',build:'#8b98a4'}[g];
-    return '<div class="zonebar"><span class="zn">'+ZN[g]+'</span><span class="zt"><i style="width:'+(v/maxZone*100)+'%;background:'+col+'"></i></span><span class="zv">'+v.toFixed(0)+'m²</span></div>';
+  var bomArr=Object.keys(bom).map(function(k){return bom[k];});
+  bomArr.sort(function(a,b){return b.a-a.a||b.q-a.q;});
+  var bomTotal=0;bomArr.forEach(function(it){bomTotal+=it.a;});
+  var bomHtml=bomArr.length?bomArr.map(function(it){
+    var pct=bomTotal>0?(it.a/bomTotal*100):0;
+    return '<div class="bomrow"><span class="bd" style="background:'+it.color+'"></span><span class="bn">'+esc(it.n)+'<span class="bs">'+(groupName(it.g)||'')+' · 单件 '+(it.a/it.q).toFixed(2)+' m² · 占清单 '+(pct<0.05&&pct>0?'<0.1':pct.toFixed(1))+'%</span></span><span class="bq">×'+it.q+'</span><span class="bz">'+it.a.toFixed(1)+' m²</span></div>';
+  }).join(''):'<div style="padding:12px;color:#aab5c0;font-size:11px">暂无设备</div>';
+  var maxZone=Math.max.apply(null,LIB_GROUPS.map(function(gr){return gArea[gr.g]||0;}).concat([1]));
+  var zoneHtml=LIB_GROUPS.filter(function(gr){return gArea[gr.g];}).map(function(gr){
+    var v=gArea[gr.g]||0;
+    return '<div class="zonebar"><span class="zn" title="'+esc(gr.name)+'">'+esc(gr.name.split(' ')[0])+'</span><span class="zt"><i style="width:'+(v/maxZone*100)+'%;background:'+(GCOL[gr.g]||'#6f8fb0')+'"></i></span><span class="zv">'+(v>=100?v.toFixed(0):v.toFixed(1))+'m²</span></div>';
   }).join('');
+  var blockHtml='';
+  if(sm.blocks.length){
+    blockHtml='<div class="segtk"><span class="t">区域规划 · '+sm.blocks.length+' 块 · '+sm.zoneArea.toFixed(1)+' m²</span></div>'+sm.blocks.map(function(o){
+      return '<div class="bomrow"><span class="bd" style="background:'+o.color+'"></span><span class="bn">'+esc(o.name)+'<span class="bs">'+o.w.toFixed(1)+' × '+o.d.toFixed(1)+' m</span></span><span class="bz">'+(o.w*o.d).toFixed(1)+' m²</span></div>';
+    }).join('');
+  }
+  var rateStr=sm.plan>0?sm.rate.toFixed(1):'—';
+  var hot=(sm.plan>0&&sm.rate>60)?' class="hot"':'';
   box.innerHTML=
     '<div class="statgrid">'+
-      '<div class="statcard"><label>建模对象</label><b>'+n+' <small>个</small></b><div class="sub">含设备 / 设施 / 构件</div></div>'+
-      '<div class="statcard"><label>设备台数</label><b>'+dev+' <small>台</small></b><div class="sub">机器类 shape</div></div>'+
-      '<div class="statcard"><label>占地合计</label><b>'+area.toFixed(0)+' <small>m²</small></b><div class="sub">Σ 宽×深</div></div>'+
-      '<div class="statcard"><label>规划分区</label><b>'+Object.keys(ZN).filter(function(g){return zoneArea[g];}).length+' <small>个</small></b><div class="sub">生产 / 生活 / 建筑</div></div>'+
+      '<div class="statcard"><label>设备台数</label><b>'+sm.dev+' <small>台</small></b><div class="sub">机器 · 货架 · 机器人 · 机电</div></div>'+
+      '<div class="statcard"><label>设备占地</label><b>'+sm.devArea.toFixed(1)+' <small>m²</small></b><div class="sub">Σ 宽×深，未去重叠</div></div>'+
+      '<div class="statcard"><label>规划面积</label><b>'+sm.plan.toFixed(1)+' <small>m²</small></b><div class="sub">'+esc(sm.planFrom)+'</div></div>'+
+      '<div class="statcard ratecard"><label>设备占地率</label><b'+hot+'>'+rateStr+' <small>%</small></b><div class="sub">设备占地 ÷ 规划面积</div></div>'+
     '</div>'+
-    '<div class="segtk"><span class="t">设备 BOM · '+bomArr.length+' 类</span><span class="csv" id="btnCsv">⤓ 导出 CSV</span></div>'+
-    (bomArr.length?bomArr.map(function(it){return '<div class="bomrow"><span class="bd" style="background:'+it.c+'"></span><span class="bn">'+esc(it.n)+'</span><span class="bq">×'+it.q+'</span></div>';}).join(''):'<div style="padding:12px;color:#aab5c0;font-size:11px">暂无对象</div>')+
-    '<div class="segtk"><span class="t">区域面积</span></div>'+zoneHtml+
-    '<div class="rnote">占地为物件外接矩形估算，按字段（宽×深）统计，供方案阶段参考，不作为施工依据。</div>';
+    '<div class="segtk"><span class="t">设备 / 设施 BOM · '+bomArr.length+' 类</span><span><span class="csv" id="btnCsvBom">⤓ BOM</span> <span class="csv" id="btnCsv">⤓ 清单</span></span></div>'+
+    bomHtml+
+    blockHtml+
+    '<div class="segtk"><span class="t">分区面积 · 按构件库分类</span></div>'+zoneHtml+
+    '<div class="rnote">· 设备台数 / 设备占地只统计设备类构件（不含墙门窗、人员、区域平面块）。<br>· 规划面积优先取「区域规划」里的分区块 / 危险区域 / 暂存区面积之和，没有时用全部物件外包矩形；重叠部分不去重。<br>· 占地为外接矩形（宽×深）估算，供方案阶段参考，不作为定额或施工依据。</div>';
   $('#btnCsv').onclick=exportCsv;
+  var bb=$('#btnCsvBom');if(bb)bb.onclick=exportBomCsv;
 }
+function csvCell(c){return '"'+String(c).replace(/"/g,'""')+'"';}
+function csvText(rows){return '\ufeff'+rows.map(function(r){return r.map(csvCell).join(',');}).join('\r\n');}
 function exportCsv(){
-  var rows=[['名称','类别','外形','宽(m)','深(m)','高(m)','X','Z','旋转°']];
-  objects.forEach(function(o){rows.push([o.name,o.g,o.shape,o.w,o.d,o.h,o.x.toFixed(2),o.z.toFixed(2),Math.round(o.ry*180/Math.PI)]);});
-  var csv='\ufeff'+rows.map(function(r){return r.map(function(c){return '"'+String(c).replace(/"/g,'""')+'"';}).join(',');}).join('\r\n');
-  dl(new Blob([csv],{type:'text/csv;charset=utf-8'}),'设备清单-'+stamp()+'.csv');
-  toast('已导出 CSV');
+  var rows=[['序号','名称','类别','外形','宽(m)','深(m)','高(m)','单件占地(㎡)','标高Y(m)','X','Z','旋转°']];
+  objects.forEach(function(o,i){
+    rows.push([i+1,o.name,groupName(o.g)||o.g,o.shape,o.w,o.d,o.h,(o.w*o.d).toFixed(2),((o.mesh&&o.mesh.position.y)||0).toFixed(2),o.x.toFixed(2),o.z.toFixed(2),Math.round(o.ry*180/Math.PI)]);
+  });
+  var sm=layoutSummary();
+  rows.push([]);rows.push(['汇总','设备台数',sm.dev,'设备占地(㎡)',sm.devArea.toFixed(1),'规划面积(㎡)',sm.plan.toFixed(1),'设备占地率(%)',sm.rate.toFixed(1),'人员',sm.person]);
+  dl(new Blob([csvText(rows)],{type:'text/csv;charset=utf-8'}),'设备清单-'+stamp()+'.csv');
+  toast('已导出设备清单 CSV');
+}
+function exportBomCsv(){
+  var sm=layoutSummary(),bom={};
+  objects.forEach(function(o){
+    if(FLAT_SHAPES[o.shape]||BUILD_SHAPES[o.shape])return;
+    var k=o.name+'|'+o.shape;
+    var b=bom[k]||(bom[k]={n:o.name,shape:o.shape,g:o.g,q:0,a:0});
+    b.q++; b.a+=o.w*o.d;
+  });
+  var arr=Object.keys(bom).map(function(k){return bom[k];}).sort(function(a,b){return b.a-a.a;});
+  var tot=0;arr.forEach(function(it){tot+=it.a;});
+  var rows=[['序号','名称','类别','外形','数量','单件占地(㎡)','合计占地(㎡)','占清单占地(%)']];
+  arr.forEach(function(it,i){rows.push([i+1,it.n,groupName(it.g)||it.g,it.shape,it.q,(it.a/it.q).toFixed(2),it.a.toFixed(2),(tot>0?it.a/tot*100:0).toFixed(1)]);});
+  rows.push([]);
+  rows.push(['设备台数',sm.dev]);
+  rows.push(['设备占地合计(㎡)',sm.devArea.toFixed(1)]);
+  rows.push(['规划面积(㎡)',sm.plan.toFixed(1),sm.planFrom]);
+  rows.push(['设备占地率(%)',sm.rate.toFixed(1)]);
+  dl(new Blob([csvText(rows)],{type:'text/csv;charset=utf-8'}),'设备BOM-'+stamp()+'.csv');
+  toast('已导出设备 BOM CSV');
 }
 
 /* ============ 属性面板 ============ */
@@ -2122,7 +2676,7 @@ function renderProp(){
   var areaM=(o.w*o.d).toFixed(1);
   if(!o.meta)o.meta={};
   var meta=o.meta;
-  var zoneOpts=[['work','生产区'],['home','生活区'],['build','建筑区']].map(function(z){return '<option value="'+z[0]+'"'+(o.g===z[0]?' selected':'')+'>'+z[1]+'</option>';}).join('');
+  var zoneOpts=LIB_GROUPS.map(function(gr){return '<option value="'+gr.g+'"'+(o.g===gr.g?' selected':'')+'>'+esc(gr.name)+'</option>';}).join('');
   var szHtml=isModel
     ?'<div style="font-size:11px;color:#8a96a2;line-height:1.7">导入模型尺寸自动测得：<b style="color:#4a5a6a">'+o.w.toFixed(2)+' × '+o.d.toFixed(2)+' × '+o.h.toFixed(2)+' m</b></div>'
     :isGroup
@@ -2162,7 +2716,7 @@ function renderProp(){
   }
   var colors=(isModel||isGroup)?'':'<div class="psec"><div class="sh">外观</div><div class="sc"><div class="swatches" id="pSw">'+SWATCH.map(function(c){return '<i data-c="'+c+'" style="background:'+c+'" class="'+(c.toLowerCase()===o.color.toLowerCase()?'on':'')+'"></i>';}).join('')+'</div></div></div>';
   a.innerHTML=
-    '<div class="objhero"><div class="badge" style="background:'+ty.c+'">'+ty.t+'</div><div class="meta"><h2>'+esc(o.name)+'</h2><p>'+(o.g==='work'?'生产设备':o.g==='build'?'建筑构件':'生活设施')+' · '+o.w.toFixed(1)+'×'+o.d.toFixed(1)+'×'+o.h.toFixed(1)+' m</p></div><button class="rf" id="pFocus" title="聚焦视角">◎</button></div>'+
+    '<div class="objhero"><div class="badge" style="background:'+ty.c+'">'+ty.t+'</div><div class="meta"><h2>'+esc(o.name)+'</h2><p>'+(groupName(o.g)||'构件')+' · '+o.w.toFixed(1)+'×'+o.d.toFixed(1)+'×'+o.h.toFixed(1)+' m</p></div><button class="rf" id="pFocus" title="聚焦视角">◎</button></div>'+
     '<div class="actrow">'+
       '<button id="pCopy"><span class="ai">⧉</span>复制</button>'+
       '<button id="pVisible"><span class="ai">'+(o.visible===false?'◌':'◉')+'</span>可见</button>'+
@@ -2924,6 +3478,7 @@ function loop(){requestAnimationFrame(loop);
 renderLib();renderObjList();renderProp();updateStats();renderSceneTree();renderList();
 camera.position.set(22,20,26);orbit.target.set(0,0,0);orbit.update();resize();loop();
 try{var s=localStorage.getItem('layout_autosave_v4');if(s)loadData(JSON.parse(s));}catch(e){}
+window.__layoutInfo=function(){return objects.map(function(o){var b=null;try{b=objectBox(o);}catch(e){}var s=b?b.getSize(new THREE.Vector3()):null;return {name:o.name,shape:o.shape,g:o.g,w:o.w,d:o.d,h:o.h,bw:s?+s.x.toFixed(2):0,bd:s?+s.z.toFixed(2):0,bh:s?+s.y.toFixed(2):0,y:+((o.mesh&&o.mesh.position.y)||0).toFixed(2)};});};
 })();
 </script>
 </body>
