@@ -2237,10 +2237,9 @@ function convertDwgAndImport(f){
       var n=importDxf(check);
       dwgStatus('',false);
       if(n>0){
-        toast('DWG 已转换并导入：'+n+' 个图形实体');
-        if(window.__dwgMainCluster&&window.__dwgMainCluster.count<window.__dwgMainCluster.total){
-          toast('图纸含分散图形（主图 '+window.__dwgMainCluster.count+'/'+window.__dwgMainCluster.total+' 实体），已按主体自动缩放',4500);
-        }
+        var cm=window.__cadMainCluster;
+        if(cm&&cm.kept<cm.total)toast('DWG 已转换并导入底图：图中含多张平面图，已只显示主体一张',4500);
+        else toast('DWG 已转换并导入：'+n+' 个图形实体');
       }else toast('转换成功，但未找到可绘制线条',4500);
     }catch(err){
       dwgStatus('',false);
@@ -2260,51 +2259,134 @@ $('#dwgIn').onchange=function(){convertDwgAndImport(this.files[0]);};
 function importDxf(text){
   var parser=new DxfParser(),dxf=parser.parse(text),ents=(dxf&&dxf.entities)||[];
   if(!ents.length)throw new Error('文件中没有图形实体');
-  function segEnds(en){if(en.start&&en.end)return[en.start,en.end];if(en.vertices&&en.vertices.length>=2)return[en.vertices[0],en.vertices[1]];return null;}
-  function polyPts(en){if(en.points&&en.points.length)return en.points;if(en.vertices&&en.vertices.length)return en.vertices;return null;}
-  function txtPos(en){return en.position||en.startPoint||null;}
-  var pts=[],circles=[],texts=[],splines=[],ellipses=[];
-  function P(x,y){if(isFinite(x)&&isFinite(y))pts.push([x,y]);}
-  ents.forEach(function(en){try{
-    var s,pp,tp;
-    if(en.type==='LINE'&&(s=segEnds(en))){P(s[0].x,s[0].y);P(s[1].x,s[1].y);}
-    else if(en.type==='LWPOLYLINE'){pp=polyPts(en);if(pp)pp.forEach(function(p){P(p.x,p.y);});}
-    else if((en.type==='POLYLINE'||en.type==='VERTEX')&&en.vertices){en.vertices.forEach(function(v){P(v.x,v.y);});}
-    else if(en.type==='CIRCLE'&&en.center&&en.radius){circles.push({x:en.center.x,y:en.center.y,r:en.radius});P(en.center.x-en.radius,en.center.y-en.radius);P(en.center.x+en.radius,en.center.y+en.radius);}
-    else if(en.type==='ARC'&&en.center&&en.radius){circles.push({x:en.center.x,y:en.center.y,r:en.radius,arc:true,a0:(en.startAngle||0),a1:(en.endAngle||Math.PI*2)});P(en.center.x-en.radius,en.center.y-en.radius);P(en.center.x+en.radius,en.center.y+en.radius);}
-    else if(en.type==='TEXT'&&(tp=txtPos(en))){texts.push({x:tp.x,y:tp.y,t:en.text||''});P(tp.x,tp.y);}
-    else if(en.type==='MTEXT'&&(tp=txtPos(en))){texts.push({x:tp.x,y:tp.y,t:(en.text||'').replace(/\\P/g,' ').slice(0,20)});P(tp.x,tp.y);}
-    else if(en.type==='SPLINE'){
-      var sps=en.fitPoints||en.controlPoints||[];
-      if(sps&&sps.length){if(!splines)splines=[];splines.push(sps.map(function(p){return{x:p.x,y:p.y};}));sps.forEach(function(p){P(p.x,p.y);});}
+  var blocks=(dxf&&dxf.blocks)||{};
+
+  /* ---- 1) 递归展开 INSERT 块引用为世界坐标实体（DWG 的家具/门窗常在块里） ---- */
+  function makeXf(ins,base){
+    var sx=(ins.xScale===undefined?1:+ins.xScale), sy=(ins.yScale===undefined?sx:+ins.yScale);
+    var rot=(ins.rotation||0)*Math.PI/180, c=Math.cos(rot), sn=Math.sin(rot);
+    var P=ins.position||ins.insert||{x:0,y:0}, bx=(base&&base.x)||0, by=(base&&base.y)||0;
+    return function(p){
+      var px=(p.x-bx)*sx, py=(p.y-by)*sy;
+      return {x:P.x+px*c-py*sn, y:P.y+px*sn+py*c};
+    };
+  }
+  function compose(f,g){ if(!f)return g; if(!g)return f; return function(p){return f(g(p));}; }
+  var flat=[];
+  function walk(list,T,depth){
+    if(depth>6)return;
+    (list||[]).forEach(function(e){
+      if(e.type==='INSERT'){
+        var b=blocks[e.name];
+        if(b&&b.entities&&b.entities.length){
+          walk(b.entities, compose(T, makeXf(e, b.position||{x:0,y:0})), depth+1);
+        }
+      } else flat.push([e,T]);
+    });
+  }
+  walk(ents,null,0);
+
+  /* ---- 2) 每个实体采样成世界坐标折线（弧/圆/椭圆/样条也采样，镜像/旋转/缩放逐点变换最稳） ---- */
+  var poly=[], textList=[];
+  function WP(p,T){ if(!p||!isFinite(p.x)||!isFinite(p.y))return null; var q=T?T(p):{x:p.x,y:p.y}; return (isFinite(q.x)&&isFinite(q.y))?q:null; }
+  function pushLine(ps){ var q=ps.filter(Boolean); if(q.length>1)poly.push(q); }
+  flat.forEach(function(pair){
+    var e=pair[0], T=pair[1];
+    try{
+      var t=e.type;
+      if(t==='LINE'){
+        if(e.vertices&&e.vertices.length>=2)pushLine(e.vertices.map(function(p){return WP(p,T);}));
+        else if(e.start&&e.end)pushLine([WP(e.start,T),WP(e.end,T)]);
+      } else if(t==='LWPOLYLINE'||t==='POLYLINE'){
+        var vv=(e.vertices&&e.vertices.length?e.vertices:(e.points||[]));
+        if(vv.length>1)pushLine(vv.map(function(p){return WP(p,T);}));
+      } else if(t==='CIRCLE'&&e.center&&isFinite(e.radius)){
+        var cs=[]; for(var a=0;a<=Math.PI*2+1e-6;a+=0.14)cs.push(WP({x:e.center.x+Math.cos(a)*e.radius,y:e.center.y+Math.sin(a)*e.radius},T));
+        pushLine(cs);
+      } else if(t==='ARC'&&e.center&&isFinite(e.radius)){
+        var a0=e.startAngle||0, a1=(e.endAngle===undefined?Math.PI*2:e.endAngle); if(a1<=a0)a1+=Math.PI*2;
+        var as=[],steps=Math.max(6,Math.ceil((a1-a0)/0.14));
+        for(var k=0;k<=steps;k++){var aa=a0+(a1-a0)*k/steps;as.push(WP({x:e.center.x+Math.cos(aa)*e.radius,y:e.center.y+Math.sin(aa)*e.radius},T));}
+        pushLine(as);
+      } else if(t==='ELLIPSE'&&e.center){
+        var ep=e.majorAxisEndPoint;
+        var rx=ep?Math.sqrt(ep.x*ep.x+ep.y*ep.y):(typeof e.majorAxis==='number'?(e.majorAxis||e.major||1):1);
+        var rrot=ep?Math.atan2(ep.y,ep.x):(e.rotation||0);
+        var ry=rx*(e.axisRatio||e.minorAxisRatio||e.ratio||0.4);
+        var ea0=(e.startAngle||0), ea1=(e.endAngle===undefined?Math.PI*2:e.endAngle); if(ea1<=ea0)ea1+=Math.PI*2;
+        var co=Math.cos(rrot), si=Math.sin(rrot), esc=[], estep=Math.max(10,Math.ceil((ea1-ea0)/0.16));
+        for(var ek=0;ek<=estep;ek++){
+          var ea=ea0+(ea1-ea0)*ek/estep;
+          var EX=rx*Math.cos(ea), EY=ry*Math.sin(ea);
+          esc.push(WP({x:e.center.x+EX*co-EY*si,y:e.center.y+EX*si+EY*co},T));
+        }
+        pushLine(esc);
+      } else if(t==='SPLINE'){
+        var sps=e.controlPoints||e.fitPoints||[];
+        if(sps.length>1)pushLine(sps.map(function(p){return WP(p,T);}));
+      } else if(t==='TEXT'||t==='MTEXT'){
+        var tp=e.position||e.startPoint||e.insert||null, q=tp?WP(tp,T):null;
+        if(q)textList.push({x:q.x,y:q.y,t:((e.text||'').replace(/\\P/g,' ')).slice(0,20)});
+      }
+    }catch(err){}
+  });
+  if(!poly.length&&!textList.length)throw new Error('没有可绘制的线条');
+
+  /* ---- 3) 连通聚类：同一 DWG 常含多张分散的平面图，只保留图形最多的那一张 ---- */
+  var allPts=[]; poly.forEach(function(pl){pl.forEach(function(p){allPts.push(p);});});
+  function qp(a,p){ var i=Math.floor((a.length-1)*p); return a[Math.max(0,Math.min(a.length-1,i))]; }
+  var xs0=allPts.map(function(p){return p.x;}).sort(function(a,b){return a-b;});
+  var ys0=allPts.map(function(p){return p.y;}).sort(function(a,b){return a-b;});
+  var span0=Math.max(qp(xs0,0.98)-qp(xs0,0.02), qp(ys0,0.98)-qp(ys0,0.02))||1;
+  var g=Math.max(span0/80,1e-6), cells={};
+  allPts.forEach(function(p){ var k=Math.round(p.x/g)+','+Math.round(p.y/g); cells[k]=(cells[k]||0)+1; });
+  var keys=Object.keys(cells), best=null;
+  if(keys.length>1){
+    var vis={};
+    for(var ki=0;ki<keys.length;ki++){
+      var st=keys[ki]; if(vis[st])continue;
+      var stk=[st], comp=[], tot=0; vis[st]=1;
+      while(stk.length){
+        var ck=stk.pop(); comp.push(ck); tot+=cells[ck];
+        var cc=ck.split(',').map(Number);
+        for(var dx=-1;dx<=1;dx++)for(var dy=-1;dy<=1;dy++){
+          var nk=(cc[0]+dx)+','+(cc[1]+dy);
+          if(cells[nk]&&!vis[nk]){vis[nk]=1;stk.push(nk);}
+        }
+      }
+      if(!best||tot>best.tot)best={tot:tot,keys:comp};
     }
-    else if(en.type==='ELLIPSE'&&en.center){
-      var er=en.majorAxis||en.major||1,er2=en.minorAxisRatio||en.ratio||0.4;
-      if(!ellipses)ellipses=[];ellipses.push({x:en.center.x,y:en.center.y,rx:er,ry:er*er2,rot:en.rotation||0});
-      P(en.center.x-er,en.center.y-er);P(en.center.x+er,en.center.y+er);
-    }
-  }catch(e){}});
-  if(!pts.length)throw new Error('没有可绘制的线条');
-  var xs=pts.map(function(p){return p[0];}).sort(function(a,b){return a-b;}),
-      ys=pts.map(function(p){return p[1];}).sort(function(a,b){return a-b;});
-  // 用 1%~99% 分位数定范围，避免同一张 DWG 里的远处第二张图把主体压小
-  function pct(a,p){var i=Math.floor((a.length-1)*p);return a[Math.max(0,Math.min(a.length-1,i))];}
-  var minx=pct(xs,0.01),maxx=pct(xs,0.99),miny=pct(ys,0.01),maxy=pct(ys,0.99);
-  var span=Math.max(maxx-minx,maxy-miny)||1,sc=40/span,cx=(minx+maxx)/2,cy=(miny+maxy)/2;
-  function T(x,y){return new THREE.Vector3((x-cx)*sc,0.02,(y-cy)*sc);}
-  clearDxf();var segs=[],mat=new THREE.LineBasicMaterial({color:'#5b8fb0',transparent:true,opacity:0.85});
-  ents.forEach(function(en){try{
-    var s,pp;
-    if(en.type==='LINE'&&(s=segEnds(en))){segs.push(T(s[0].x,s[0].y),T(s[1].x,s[1].y));}
-    else if(en.type==='LWPOLYLINE'){pp=polyPts(en);if(pp&&pp.length>1){for(var i=1;i<pp.length;i++)segs.push(T(pp[i-1].x,pp[i-1].y),T(pp[i].x,pp[i].y));}}
-    else if(en.type==='POLYLINE'&&en.vertices&&en.vertices.length>1){var vv=en.vertices;for(var j=1;j<vv.length;j++)segs.push(T(vv[j-1].x,vv[j-1].y),T(vv[j].x,vv[j].y));}
-  }catch(e){}});
+  }
+  var usePoly=poly;
+  if(best&&best.tot<allPts.length*0.7){
+    var mset={}; best.keys.forEach(function(k){mset[k]=1;});
+    var inMain=poly.filter(function(pl){ return pl.some(function(p){ return mset[Math.round(p.x/g)+','+Math.round(p.y/g)]; }); });
+    if(inMain.length>=poly.length*0.1)usePoly=inMain;
+    // 簇网格范围 + 2 格余量，剔除跨出簇范围的超长/极远折线
+    var gx0=Infinity,gx1=-Infinity,gy0=Infinity,gy1=-Infinity;
+    best.keys.forEach(function(k){var c=k.split(',').map(Number);if(c[0]<gx0)gx0=c[0];if(c[0]>gx1)gx1=c[0];if(c[1]<gy0)gy0=c[1];if(c[1]>gy1)gy1=c[1];});
+    var loX=(gx0-2)*g,hiX=(gx1+2)*g,loY=(gy0-2)*g,hiY=(gy1+2)*g;
+    var cl=usePoly.filter(function(pl){ return pl.every(function(p){ return p.x>=loX&&p.x<=hiX&&p.y>=loY&&p.y<=hiY; }); });
+    if(cl.length>=usePoly.length*0.5)usePoly=cl;
+  }
+
+  /* ---- 4) 归零 + 缩放到 40m 宽 ---- */
+  if(!usePoly.length)throw new Error('主图没有可绘制线条');
+  var minx=Infinity,maxx=-Infinity,miny=Infinity,maxy=-Infinity;
+  usePoly.forEach(function(pl){pl.forEach(function(p){if(p.x<minx)minx=p.x;if(p.x>maxx)maxx=p.x;if(p.y<miny)miny=p.y;if(p.y>maxy)maxy=p.y;});});
+  var span=Math.max(maxx-minx,maxy-miny)||1, sc=40/span, cx=(minx+maxx)/2, cy=(miny+maxy)/2;
+  function T2(x,y){ return new THREE.Vector3((x-cx)*sc,0.02,(y-cy)*sc); }
+
+  clearDxf();
+  var mat=new THREE.LineBasicMaterial({color:'#5b8fb0',transparent:true,opacity:0.85});
+  var segs=[];
+  usePoly.forEach(function(pl){
+    for(var i=1;i<pl.length;i++)segs.push(T2(pl[i-1].x,pl[i-1].y),T2(pl[i].x,pl[i].y));
+  });
   if(segs.length)cadGroup.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(segs),mat));
-  circles.forEach(function(c){var pts2=[],a0=c.arc?(c.a0||0):0,a1=c.arc?((c.a1===0?Math.PI*2:c.a1)):Math.PI*2;for(var a=a0;a<=a1;a+=0.1)pts2.push(T(c.x+Math.cos(a)*c.r,c.y+Math.sin(a)*c.r));if(pts2.length>1)cadGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts2),mat));});
-  ellipses.forEach(function(el){var ep=[],rot=el.rot||0;for(var a=0;a<=Math.PI*2+0.01;a+=0.1){var X=el.rx*Math.cos(a),Y=el.ry*Math.sin(a);ep.push(T(el.x+X*Math.cos(rot)-Y*Math.sin(rot),el.y+X*Math.sin(rot)+Y*Math.cos(rot)));}if(ep.length>1)cadGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(ep),mat));});
-  splines.forEach(function(sps){if(sps.length>1)cadGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(sps.map(function(p){return T(p.x,p.y);})),mat));});
-  texts.forEach(function(t){var sp=makeLabel(t.t.slice(0,9),'#5b8fb0');sp.position.copy(T(t.x,t.y));sp.position.y=0.3;sp.scale.set(1.4,0.35,1);sp.visible=labelVisible&&labelMode==='all';cadGroup.add(sp);(cadGroup.userData.tags=cadGroup.userData.tags||[]).push(sp);});
-  var bpts=[T(minx,miny),T(maxx,miny),T(maxx,maxy),T(minx,maxy),T(minx,miny)];cadGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(bpts),new THREE.LineBasicMaterial({color:'#d98b5f',transparent:true,opacity:0.5})));
+  textList.forEach(function(t){var sp=makeLabel(t.t.slice(0,9),'#5b8fb0');sp.position.copy(T2(t.x,t.y));sp.position.y=0.3;sp.scale.set(1.4,0.35,1);sp.visible=labelVisible&&labelMode==='all';cadGroup.add(sp);(cadGroup.userData.tags=cadGroup.userData.tags||[]).push(sp);});
+  var bpts=[T2(minx,miny),T2(maxx,miny),T2(maxx,maxy),T2(minx,maxy),T2(minx,miny)];cadGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(bpts),new THREE.LineBasicMaterial({color:'#d98b5f',transparent:true,opacity:0.5})));
+  window.__cadMainCluster={kept:usePoly.length,total:poly.length};
   return ents.length;
 }
 
