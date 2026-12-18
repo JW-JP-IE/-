@@ -182,6 +182,8 @@ header .topbtn.pri{ background:#3d6b8c; border-color:#5080a3; }
 .ctxmenu .hd{ font-size:10px; color:#9aa7b3; padding:5px 12px 2px; cursor:default; letter-spacing:.4px; }
 .ctxmenu .hd:hover{ background:transparent; }
 .measure-tag.prev{ opacity:.72; }
+.measure-tag.area{ background:#15756a; transform:translate(-50%,-50%); text-align:center; line-height:1.3; white-space:nowrap; }
+.measure-tag.area i{ display:block; font-style:normal; font-weight:400; font-size:10px; opacity:.88; }
 .tipbar{ position:absolute; left:50%; top:14px; transform:translateX(-50%); background:#27384ae6; color:#fff; padding:8px 15px; border-radius:7px; font-size:12px; display:none; z-index:10; box-shadow:0 4px 14px #0003; }
 .measure-tag{ position:absolute; background:var(--accent); color:#fff; padding:3px 7px; border-radius:4px; font-size:11px; font-weight:600; pointer-events:none; transform:translate(-50%,-120%); }
 .dim-tag{ position:absolute; background:#31607fee; color:#fff; padding:3px 8px; border-radius:5px; font-size:11px; font-weight:600; letter-spacing:.2px; pointer-events:none; transform:translate(-50%,-50%); white-space:nowrap; box-shadow:0 1px 4px rgba(0,0,0,.18); }
@@ -431,6 +433,7 @@ header .ico{ font-size:13px; }
       <div class="sep"></div>
       <button id="btnMeasure" title="测距">📏 测距</button>
       <button id="btnDraw" title="画线">✎ 画线</button>
+      <button id="btnArea" title="面积：依次点击围出多边形，双击 / Enter / 右键闭合">▱ 面积</button>
       <div class="sep"></div>
       <button id="btnSnap" class="on" title="网格吸附">⊕ 吸附</button>
       <select id="snapStep" title="吸附间距"><option value="0.1" selected>0.1 m</option><option value="0.25">0.25 m</option><option value="0.5">0.5 m</option><option value="1">1 m</option></select>
@@ -819,6 +822,10 @@ var snapOn=true, snapStep=0.1, dimOn=true, shadowOn=true, gridOn=true;
 var noOverlapOn=true; // 放下物件时自动错开重叠
 var measureMode=false, measurePts=[], measureGroup=new THREE.Group();measureGroup.userData.tags=[];scene.add(measureGroup);
 var drawMode=false, drawPts=[], drawGroup=new THREE.Group();scene.add(drawGroup);
+/* v39 面积工具：areaPts=当前正在围的点；areaDraft=角点球；areaGroup=已闭合的多边形 */
+var areaMode=false, areaPts=[], areaGroup=new THREE.Group(); areaGroup.userData.tags=[]; scene.add(areaGroup);
+var areaDraft=new THREE.Group(), areaPreview=new THREE.Group(); scene.add(areaDraft); scene.add(areaPreview);
+var areaTags=[], areaPrevTag=null;
 var dimGroup=new THREE.Group();dimGroup.userData.tags=[];scene.add(dimGroup);
 
 /* ============ 撤销 / 重做（状态快照） ============ */
@@ -1481,7 +1488,7 @@ function endStretch(e){
 renderer.domElement.addEventListener('pointerdown',function(e){
   if(e.button===2){rightStart={x:e.clientX,y:e.clientY};return;}
   if(e.button!==0)return;
-  if(measureMode||drawMode||spaceDown||tc.axis||tc.dragging)return;
+  if(measureMode||drawMode||areaMode||spaceDown||tc.axis||tc.dragging)return;
   if(stretchMode){setMouseRay(e);var hs=ray.intersectObjects((stretchHandles.userData.handles||[]),false);if(hs.length){startStretch(e,hs[0].object);return;}}
   var o=pickObject(e);
   if(o){
@@ -1510,6 +1517,7 @@ renderer.domElement.addEventListener('pointerdown',function(e){
 window.addEventListener('pointermove',function(e){
   if(stretchDrag){onStretchMove(e);return;}
   if(measureMode){updateMeasurePrev(e);renderer.domElement.style.cursor='crosshair';return;}
+  if(areaMode){updateAreaPrev(e);renderer.domElement.style.cursor='crosshair';return;}
   if(objDrag){
     setMouseRay(e);
     if(!ray.ray.intersectPlane(dragPlane,dragHit))return;
@@ -1536,13 +1544,16 @@ window.addEventListener('pointermove',function(e){
     selbox.style.cssText='display:block;left:'+x1+'px;top:'+y1+'px;width:'+w+'px;height:'+h+'px';
     return;
   }
-  if(spaceDown||measureMode||drawMode||tc.axis){renderer.domElement.style.cursor='';return;}
+  if(spaceDown||measureMode||drawMode||areaMode||tc.axis){renderer.domElement.style.cursor='';return;}
   renderer.domElement.style.cursor=pickObject(e)?'grab':'';
 });
 window.addEventListener('pointerup',function(e){
   if(stretchDrag){endStretch(e);return;}
   if(e.button===2){
-    if(rightStart&&Math.abs(e.clientX-rightStart.x)+Math.abs(e.clientY-rightStart.y)<6)showCtx(e);
+    if(rightStart&&Math.abs(e.clientX-rightStart.x)+Math.abs(e.clientY-rightStart.y)<6){
+      if(areaMode){ if(areaPts.length>=3)finishArea(); }
+      else showCtx(e);
+    }
     rightStart=null;return;
   }
   if(objDrag){
@@ -1628,6 +1639,7 @@ function showCtx(e){
     add('删除'+(selection.length>1?'所选 '+selection.length+' 个':''),'Delete',function(){selection.slice().forEach(removeObject);},'danger');
   }else{
     add('全部适配','F',function(){viewScene('focus');});
+    add('清除测距/面积/画线标注','',function(){clearMeasure();clearArea();clearDraw();tip('已清除标注');});
     add('保存方案','',function(){$('#btnSave').click();});
     add('导出图片','',function(){$('#btnPng').click();});
   }
@@ -2237,11 +2249,14 @@ function renderProp(){
 
 /* ============ 工具条 ============ */
 function setTool(mode){
-  toolMode=mode;measureMode=(mode==='measure');drawMode=(mode==='draw');stretchMode=(mode==='stretch');
-  ['btnMove','btnRotate','btnStretch','btnMeasure','btnDraw'].forEach(function(id){var el=$('#'+id);if(el)el.classList.remove('on');});
+  // v39：离开面积工具时，若已围出 ≥3 点则自动闭合，免得白点
+  if(areaMode&&mode!=='area'&&areaPts.length>=3)finishArea(true);
+  toolMode=mode;measureMode=(mode==='measure');drawMode=(mode==='draw');areaMode=(mode==='area');stretchMode=(mode==='stretch');
+  ['btnMove','btnRotate','btnStretch','btnMeasure','btnDraw','btnArea'].forEach(function(id){var el=$('#'+id);if(el)el.classList.remove('on');});
   $('#btnMove').classList.toggle('on',mode==='translate');$('#btnRotate').classList.toggle('on',mode==='rotate');
   var bs=$('#btnStretch');if(bs)bs.classList.toggle('on',mode==='stretch');
   $('#btnMeasure').classList.toggle('on',mode==='measure');$('#btnDraw').classList.toggle('on',mode==='draw');
+  var ba=$('#btnArea');if(ba)ba.classList.toggle('on',mode==='area');
   tc.visible=(mode==='translate'||mode==='rotate');
   tc.enabled=(mode!=='stretch')&&!(selected&&selected.locked);
   if(tc.visible){tc.setMode(mode==='rotate'?'rotate':'translate');if(selected)tc.attach(selected.mesh);}else tc.detach();
@@ -2251,6 +2266,10 @@ function setTool(mode){
   if(measureMode){clearMeasure();tip('测距：依次点击地面或构件表面取点，自动量出三维距离；Esc / Enter 退出',3200);}
   else if(typeof clearMeasurePrev==='function')clearMeasurePrev();
   if(drawMode){clearDraw();tip('画线：依次点击地面或构件表面绘制折线；Esc / Enter 结束',3000);}
+  if(areaMode){
+    clearAreaDraft();
+    tip('面积：依次点击地面/构件表面围出区域，双击 / Enter / 右键闭合；Esc 退出（已量面积保留）',4200);
+  } else clearAreaPreview();
   if(stretchMode)tip('端点拉伸：点选一面墙，拖动两端的蓝色圆点即可改长度',3500);
 }
 $('#btnMove').onclick=function(){setTool('translate');};
@@ -2258,6 +2277,7 @@ $('#btnRotate').onclick=function(){setTool('rotate');};
 $('#btnStretch').onclick=function(){setTool('stretch');};
 $('#btnMeasure').onclick=function(){setTool('measure');};
 $('#btnDraw').onclick=function(){setTool('draw');};
+$('#btnArea').onclick=function(){setTool('area');};
 $('#btnSnap').onclick=function(){snapOn=!snapOn;this.classList.toggle('on',snapOn);tip(snapOn?'网格吸附：开（'+snapStep+'m）':'网格吸附：关');};
 $('#snapStep').onchange=function(){snapStep=parseFloat(this.value)||0.1;tip('吸附间距：'+snapStep+' m');};
 $('#btnNoOverlap').onclick=function(){noOverlapOn=!noOverlapOn;this.classList.toggle('on',noOverlapOn);tip(noOverlapOn?'防重叠：开（放下时自动错开）':'防重叠：关（可自由叠放）');};
@@ -2300,7 +2320,98 @@ renderer.domElement.addEventListener('click',function(e){
   var p;
   if(measureMode){p=groundPoint(e);if(p)addMeasurePoint(p);}
   else if(drawMode){p=groundPoint(e);if(p)addDrawPoint(p);}
+  else if(areaMode){p=groundPoint(e);if(p)addAreaPoint(p);}
 });
+renderer.domElement.addEventListener('dblclick',function(e){
+  if(areaMode&&areaPts.length>=3){e.preventDefault();finishArea();}
+});
+// v39 面积工具：多边形面积(鞋带公式，投影到 XZ 平面) / 周长 / 面积质心
+function areaPolyStats(pts){
+  var n=pts.length,a=0,per=0,cx=0,cz=0;
+  for(var i=0;i<n;i++){
+    var p=pts[i],q=pts[(i+1)%n];
+    var cr=p.x*q.z-q.x*p.z;
+    a+=cr;per+=Math.sqrt((q.x-p.x)*(q.x-p.x)+(q.z-p.z)*(q.z-p.z));
+    cx+=(p.x+q.x)*cr;cz+=(p.z+q.z)*cr;
+  }
+  a=a/2;var sgn=a<0?-1:1;
+  if(Math.abs(a)>1e-9){cx=cx/(6*a);cz=cz/(6*a);}else{cx=0;cz=0;pts.forEach(function(q){cx+=q.x;cz+=q.z;});cx/=n;cz/=n;}
+  return {area:Math.abs(a),per:per,cx:cx,cz:cz};
+}
+function fmtArea(v){return v>=1000?v.toFixed(0):v>=100?v.toFixed(1):v.toFixed(2);}
+function placeAreaTag(el,pos){
+  var v=pos.clone().project(camera),r=renderer.domElement.getBoundingClientRect();
+  if(v.z>=1){el.style.display='none';return;}
+  el.style.display='block';
+  el.style.left=((v.x+1)/2*r.width)+'px';el.style.top=((-v.y+1)/2*r.height)+'px';
+}
+function projectAreaTags(){areaTags.forEach(function(t){placeAreaTag(t.el,t.pos);});}
+function clearAreaPreview(){
+  while(areaPreview.children.length){var c=areaPreview.children[0];areaPreview.remove(c);if(c.geometry)c.geometry.dispose();if(c.material&&c.material.dispose)c.material.dispose();}
+  if(areaPrevTag){areaPrevTag.remove();areaPrevTag=null;}
+}
+function clearAreaDraft(){
+  clearAreaPreview();
+  while(areaDraft.children.length){var c=areaDraft.children[0];areaDraft.remove(c);if(c.geometry)c.geometry.dispose();if(c.material&&c.material.dispose)c.material.dispose();}
+  areaPts=[];
+}
+function clearArea(){
+  clearAreaDraft();
+  while(areaGroup.children.length){var c=areaGroup.children[0];areaGroup.remove(c);if(c.geometry)c.geometry.dispose();if(c.material&&c.material.dispose)c.material.dispose();}
+  areaTags.forEach(function(t){t.el.remove();});areaTags=[];areaGroup.userData.tags=[];
+}
+function addAreaPoint(p){
+  if(areaPts.length&&areaPts[areaPts.length-1].distanceTo(p)<0.02)return;   // 双击的第 2 下不加重复点
+  areaPts.push(p.clone());
+  var ball=new THREE.Mesh(new THREE.SphereGeometry(0.07,10,10),new THREE.MeshBasicMaterial({color:'#15756a'}));
+  ball.position.set(p.x,0.05,p.z);areaDraft.add(ball);
+  if(areaPts.length===1)tip('已取第 1 个角点，继续点击围出区域；双击 / Enter / 右键闭合，Esc 退出',3200);
+  else tip('已取 '+areaPts.length+' 个角点（继续点击或用「右键 / Enter / 双击」闭合）',1600);
+  updateAreaPrev(null,true);
+}
+function updateAreaPrev(e){
+  clearAreaPreview();
+  if(!areaMode||!areaPts.length)return;
+  var cur=null;
+  if(e){var hp=groundPoint(e);if(hp)cur=hp;}
+  var pts=cur?areaPts.concat([cur]):areaPts.slice();
+  if(pts.length>1){
+    var l=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts.map(function(q){return new THREE.Vector3(q.x,0.06,q.z);})),new THREE.LineBasicMaterial({color:0x15756a}));
+    l.frustumCulled=false;areaPreview.add(l);
+  }
+  if(cur&&areaPts.length>=2){
+    var cl=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(cur.x,0.06,cur.z),new THREE.Vector3(areaPts[0].x,0.06,areaPts[0].z)]),new THREE.LineDashedMaterial({color:0x15756a,dashSize:0.18,gapSize:0.12,transparent:true,opacity:0.85}));
+    cl.computeLineDistances();cl.frustumCulled=false;areaPreview.add(cl);
+    var st=areaPolyStats(pts);
+    if(!areaPrevTag){areaPrevTag=document.createElement('div');areaPrevTag.className='measure-tag area prev';vp.appendChild(areaPrevTag);}
+    areaPrevTag.textContent='≈ '+fmtArea(st.area)+' ㎡';
+    areaPrevTag._pos=new THREE.Vector3(st.cx,0.3,st.cz);
+    placeAreaTag(areaPrevTag,areaPrevTag._pos);
+  }
+}
+function finishArea(silent){
+  var pts=[];
+  areaPts.forEach(function(q){if(!pts.length||pts[pts.length-1].distanceTo(q)>0.02)pts.push(q);});
+  if(pts.length>=3&&pts[0].distanceTo(pts[pts.length-1])<=0.02)pts.pop();
+  if(pts.length<3){clearAreaDraft();if(!silent)tip('至少需要 3 个角点才能围成面积，已取消本次',2000);return false;}
+  var st=areaPolyStats(pts);
+  try{
+    var shape=new THREE.Shape(pts.map(function(q){return new THREE.Vector2(q.x,-q.z);}));   // ShapeGeometry 在 XY 平面，rotateX(-90°) 后 y 取反 → 落回 XZ
+    var fill=new THREE.Mesh(new THREE.ShapeGeometry(shape),new THREE.MeshBasicMaterial({color:0x15756a,transparent:true,opacity:0.16,depthWrite:false,side:THREE.DoubleSide}));
+    fill.rotation.x=-Math.PI/2;fill.position.y=0.035;fill.renderOrder=2;areaGroup.add(fill);
+  }catch(err){}
+  var loop=pts.map(function(q){return new THREE.Vector3(q.x,0.06,q.z);});loop.push(loop[0].clone());
+  areaGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(loop),new THREE.LineBasicMaterial({color:0x15756a})));
+  var tag=document.createElement('div');tag.className='measure-tag area';
+  tag.innerHTML='<b>'+fmtArea(st.area)+' ㎡</b><i>周长 '+st.per.toFixed(2)+' m</i>';
+  vp.appendChild(tag);
+  areaTags.push({el:tag,pos:new THREE.Vector3(st.cx,0.3,st.cz)});
+  areaGroup.userData.tags=areaTags.map(function(t){return t.el;});
+  projectAreaTags();
+  clearAreaDraft();
+  if(!silent)tip('面积 '+fmtArea(st.area)+' ㎡（周长 '+st.per.toFixed(2)+' m）· 可继续围下一块，Esc 退出',2800);
+  return true;
+}
 function addMeasurePoint(p){
   measurePts.push(p);
   var ball=new THREE.Mesh(new THREE.SphereGeometry(0.09,12,12),new THREE.MeshBasicMaterial({color:'#d98b5f'}));ball.position.copy(p);measureGroup.add(ball);
@@ -2446,7 +2557,7 @@ function importDxfFile(f){
     if(txt.charAt(0)==='\uFFFD'||txt.indexOf('SECTION')<0&&txt.indexOf('section')<0){
       toast('这似乎不是文本 DXF（可能是二进制或已损坏），请在 CAD 中另存为 ASCII DXF。',5000);return;
     }
-    try{var n=importDxf(txt);if(n>0)toast('CAD 底图已导入：'+n+' 个图形实体');else toast('DXF 里没找到可绘制的线条（支持直线/多段线/圆/圆弧/样条）',5000);}
+    try{var n=importDxf(txt);if(n>0){var ci=window.__cadInfo;toast('CAD 底图已按 1:1 导入：'+n+' 个实体'+(ci?'，主体 '+fmtM(ci.w)+' m × '+fmtM(ci.h)+' m（原图单位：'+ci.unit+'）':''),4200);}else toast('DXF 里没找到可绘制的线条（支持直线/多段线/圆/圆弧/样条）',5000);}
     catch(e){toast('DXF 解析失败：'+e.message,5000);}
   };
   rd.readAsText(f);
@@ -2518,9 +2629,9 @@ function convertDwgAndImport(f){
       var n=importDxf(check);
       dwgStatus('',false);
       if(n>0){
-        var cm=window.__cadMainCluster;
-        if(cm&&cm.kept<cm.total)toast('DWG 已转换并导入底图：图中含多张平面图，已只显示主体一张',4500);
-        else toast('DWG 已转换并导入：'+n+' 个图形实体');
+        var cm=window.__cadMainCluster,ci=window.__cadInfo,sz=ci?('，主体 '+fmtM(ci.w)+' m × '+fmtM(ci.h)+' m（原图单位：'+ci.unit+'）'):'';
+        if(cm&&cm.kept<cm.total)toast('DWG 已转换并按 1:1 导入底图：已只显示主体一张'+sz,5000);
+        else toast('DWG 已转换并按 1:1 导入：'+n+' 个图形实体'+sz,4500);
       }else toast('转换成功，但未找到可绘制线条',4500);
     }catch(err){
       dwgStatus('',false);
@@ -2537,6 +2648,17 @@ $('#dwgIn').onchange=function(){convertDwgAndImport(this.files[0]);};
   ['dragleave','drop'].forEach(function(t){drop.addEventListener(t,function(e){e.preventDefault();e.stopPropagation();drop.style.borderColor='#b9c8d4';drop.style.background='#f7fafc';drop.innerHTML='也可把文件拖到这里<br><span style="font-size:10px;color:#9aa7b3">GLB / OBJ / STL / DXF / DWG</span>';});});
   drop.addEventListener('drop',function(e){var f=e.dataTransfer.files[0];if(!f)return;var fmt=f.name.split('.').pop().toLowerCase();if(fmt==='dxf')importDxfFile(f);else if(fmt==='dwg')convertDwgAndImport(f);else importModelFile(f);});
 })();
+/* v39：DXF 单位 → 米。优先读图纸头 $INSUNITS；图纸没声明单位（WASM 转换常为 0）时按图面跨度推断（建筑/机械图多为毫米）。 */
+function cadUnitScale(dxf,span){
+  var code=0;
+  try{var u=dxf&&dxf.header&&dxf.header['$INSUNITS'];code=u?(u.value!==undefined?+u.value:+u):0;}catch(e){}
+  var map={1:[0.0254,'英寸'],2:[0.3048,'英尺'],4:[0.001,'毫米'],5:[0.01,'厘米'],6:[1,'米'],7:[1000,'千米'],8:[2.54e-8,'微英寸'],9:[2.54e-5,'密耳'],10:[0.9144,'码'],14:[0.1,'分米'],15:[10,'十米'],16:[100,'百米']};
+  if(map[code])return {scale:map[code][0],code:code,label:map[code][1]};
+  if(span>=1000)return {scale:0.001,code:0,label:'毫米'};
+  if(span>=100)return {scale:0.01,code:0,label:'厘米'};
+  return {scale:1,code:0,label:'米'};
+}
+function fmtM(v){return v>=100?v.toFixed(0):(v>=10?v.toFixed(1):v.toFixed(2));}
 function importDxf(text){
   var parser=new DxfParser(),dxf=parser.parse(text),ents=(dxf&&dxf.entities)||[];
   if(!ents.length)throw new Error('文件中没有图形实体');
@@ -2661,11 +2783,13 @@ function importDxf(text){
     if(cl.length>=usePoly.length*0.5)usePoly=cl;
   }
 
-  /* ---- 4) 归零 + 缩放到 40m 宽 ---- */
+  /* ---- 4) 归零 + 按图纸单位 1:1 换算成米（v39：不再强行缩到 40m 宽，导入后尺寸与 CAD 标注一致） ---- */
   if(!usePoly.length)throw new Error('主图没有可绘制线条');
   var minx=Infinity,maxx=-Infinity,miny=Infinity,maxy=-Infinity;
   usePoly.forEach(function(pl){pl.forEach(function(p){if(p.x<minx)minx=p.x;if(p.x>maxx)maxx=p.x;if(p.y<miny)miny=p.y;if(p.y>maxy)maxy=p.y;});});
-  var span=Math.max(maxx-minx,maxy-miny)||1, sc=40/span, cx=(minx+maxx)/2, cy=(miny+maxy)/2;
+  var span=Math.max(maxx-minx,maxy-miny)||1;
+  var unitInfo=cadUnitScale(dxf,span);
+  var sc=unitInfo.scale, cx=(minx+maxx)/2, cy=(miny+maxy)/2;
   function T2(x,y){ return new THREE.Vector3((x-cx)*sc,0.02,(y-cy)*sc); }
 
   clearDxf();
@@ -2679,6 +2803,7 @@ function importDxf(text){
   var bpts=[T2(minx,miny),T2(maxx,miny),T2(maxx,maxy),T2(minx,maxy),T2(minx,miny)];cadGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(bpts),new THREE.LineBasicMaterial({color:'#d98b5f',transparent:true,opacity:0.5})));
   cadGroup.userData.bbox=new THREE.Box3(new THREE.Box3().setFromPoints(bpts.slice(0,4)).min,new THREE.Box3().setFromPoints(bpts.slice(0,4)).max);
   window.__cadMainCluster={kept:usePoly.length,total:poly.length};
+  window.__cadInfo={w:(maxx-minx)*sc,h:(maxy-miny)*sc,scale:sc,unit:unitInfo.label,srcW:maxx-minx,srcH:maxy-miny,cx:cx,cy:cy};
   return ents.length;
 }
 
@@ -2703,7 +2828,7 @@ $('#btnLoad').onclick=function(){$('#fileIn').value='';$('#fileIn').click();};
 $('#fileIn').onchange=function(){var f=this.files[0];if(!f)return;var rd=new FileReader();rd.onload=function(){try{loadData(JSON.parse(rd.result));toast('方案已载入');}catch(e){alert('文件解析失败：'+e.message);}};rd.readAsText(f);};
 function loadData(data){
   var _wasLocked=histLock;histLock=true;
-  objects.slice().forEach(function(o){scene.remove(o.mesh);disposeMesh(o.mesh);});objects=[];clearSelection();clearMeasure();clearDraw();
+  objects.slice().forEach(function(o){scene.remove(o.mesh);disposeMesh(o.mesh);});objects=[];clearSelection();clearMeasure();clearDraw();clearArea();
   (data.objects||[]).forEach(function(c){
     if(c.group&&c.childCfg){rebuildGroup(c);}
     else if(c.type==='model'&&c.modelData){importModelFromData(c.modelData,c.modelFmt,c.name,c.x,c.z,c.ry);}
@@ -2733,7 +2858,7 @@ function rebuildGroup(c){
 function dl(blob,name){var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(function(){URL.revokeObjectURL(a.href);},500);}
 function stamp(){var d=new Date();return d.getFullYear()+('0'+(d.getMonth()+1)).slice(-2)+('0'+d.getDate()).slice(-2)+'-'+('0'+d.getHours()).slice(-2)+('0'+d.getMinutes()).slice(-2);}
 $('#btnPng').onclick=function(){renderer.render(scene,camera);try{var url=renderer.domElement.toDataURL('image/png');var a=document.createElement('a');a.href=url;a.download='布局方案-'+stamp()+'.png';a.click();tip('图片已导出');}catch(e){toast('导出失败：模型含跨域贴图');}};
-$('#btnClear').onclick=function(){if(!confirm('确定清空所有物件？（CAD 底图保留）'))return;objects.slice().forEach(function(o){scene.remove(o.mesh);disposeMesh(o.mesh);});objects=[];clearSelection();clearMeasure();clearDraw();renderObjList();updateStats();pushHistory();};
+$('#btnClear').onclick=function(){if(!confirm('确定清空所有物件？（CAD 底图保留）'))return;objects.slice().forEach(function(o){scene.remove(o.mesh);disposeMesh(o.mesh);});objects=[];clearSelection();clearMeasure();clearDraw();clearArea();renderObjList();updateStats();pushHistory();};
 $('#copyCancel').onclick=function(){$('#copyModal').style.display='none';};
 $('#copyOk').onclick=doCopyOffset;
 $('#arrCancel').onclick=function(){$('#arrayModal').style.display='none';};
@@ -2755,12 +2880,16 @@ document.addEventListener('keydown',function(e){
     var cm=$('#copyModal'),am=$('#arrayModal');
     if(cm&&cm.style.display==='flex'){cm.style.display='none';return;}
     if(am&&am.style.display==='flex'){am.style.display='none';return;}
-    if(measureMode||drawMode||stretchMode){setTool('translate');tip('已退出工具');return;}
+    if(measureMode||drawMode||areaMode||stretchMode){setTool('translate');tip('已退出工具');return;}
     if(objDrag){objDrag=null;orbit.enabled=true;renderer.domElement.style.cursor='';}
     clearSelection();$('#ctxmenu').style.display='none';$('#modal').style.display='none';$('#cmodal').style.display='none';
     return;
   }
-  if(e.key==='Enter'&&(measureMode||drawMode)){e.preventDefault();setTool('translate');tip('已结束并退出工具（测量/画线保留）');return;}
+  if(e.key==='Enter'&&(measureMode||drawMode||areaMode)){
+    e.preventDefault();
+    if(areaMode){ if(areaPts.length>=3&&finishArea())return; }   // 面积：回车闭合当前区域，继续量下一块
+    setTool('translate');tip('已结束并退出工具（测量/画线保留）');return;
+  }
   if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&(e.key==='r'||e.key==='R')){e.preventDefault();rotateSelection(e.shiftKey?180:90);}
   if(!e.ctrlKey&&!e.metaKey&&(e.key==='f'||e.key==='F')){e.preventDefault();viewScene('focus');}
   if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&(e.key==='g'||e.key==='G')){$('#btnSnap').click();return;}
@@ -2789,7 +2918,7 @@ function loop(){requestAnimationFrame(loop);
   orbit.update();
   if(stretchMode&&tc.visible)tc.detach(); // 拉伸模式只用端点手柄，隐藏变换箭头
   var sig=camera.position.x.toFixed(2)+','+camera.position.y.toFixed(2)+','+camera.position.z.toFixed(2)+','+orbit.target.x.toFixed(2)+','+orbit.target.z.toFixed(2);
-  if(sig!==_sig){_sig=sig;if(selected&&dimOn)drawDim(selected);updateCompass();if(measureTags.length)projectMeasureTags();if(measurePrevTag&&measurePrevTag._pos){var mv=measurePrevTag._pos.clone().project(camera),mr=renderer.domElement.getBoundingClientRect();measurePrevTag.style.left=((mv.x+1)/2*mr.width)+'px';measurePrevTag.style.top=((-mv.y+1)/2*mr.height)+'px';}}
+  if(sig!==_sig){_sig=sig;if(selected&&dimOn)drawDim(selected);updateCompass();if(measureTags.length)projectMeasureTags();if(measurePrevTag&&measurePrevTag._pos){var mv=measurePrevTag._pos.clone().project(camera),mr=renderer.domElement.getBoundingClientRect();measurePrevTag.style.left=((mv.x+1)/2*mr.width)+'px';measurePrevTag.style.top=((-mv.y+1)/2*mr.height)+'px';}if(areaTags.length)projectAreaTags();if(areaPrevTag&&areaPrevTag._pos)placeAreaTag(areaPrevTag,areaPrevTag._pos);}
   renderer.render(scene,camera);
 }
 renderLib();renderObjList();renderProp();updateStats();renderSceneTree();renderList();
