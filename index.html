@@ -1376,27 +1376,37 @@ var stretchTag=document.createElement('div');
 stretchTag.style.cssText='position:absolute;display:none;padding:3px 9px;background:#2f8fd8;color:#fff;border-radius:5px;font-size:12px;font-weight:600;pointer-events:none;transform:translate(-50%,-50%);z-index:20;white-space:nowrap;';
 vp.appendChild(stretchTag);
 function clearStretchHandles(){
-  var hs=stretchHandles.userData.handles||[];
-  hs.forEach(function(h){stretchHandles.remove(h);disposeMesh(h);});
+  // 清理全部子对象（含白色光晕球），避免累积泄漏
+  stretchHandles.children.slice().forEach(function(h){stretchHandles.remove(h);disposeMesh(h);});
   stretchHandles.userData.handles=[];
 }
 function buildStretchHandles(o){
   clearStretchHandles();
   if(!o||o.shape!=='wall'||o.locked)return;
   o.mesh.updateMatrixWorld(true);
+  var q=o.mesh.getWorldQuaternion(new THREE.Quaternion());
+  var axis=new THREE.Vector3(1,0,0).applyQuaternion(q);axis.y=0;
+  if(axis.lengthSq()<1e-6)axis.set(1,0,0);axis.normalize();
   [-1,1].forEach(function(side){
-    var h=new THREE.Mesh(new THREE.SphereGeometry(0.24,14,10),new THREE.MeshBasicMaterial({color:0x2f8fd8,depthTest:false,transparent:true,opacity:0.95}));
+    // 蓝色实心大球（可点击命中体，醒目）
+    var h=new THREE.Mesh(new THREE.SphereGeometry(0.32,16,12),new THREE.MeshBasicMaterial({color:0x1a7fd0,depthTest:false,transparent:true,opacity:0.97}));
     h.userData.stretchEnd=side;h.renderOrder=998;
-    var v=o.mesh.localToWorld(new THREE.Vector3(side*o.w/2,o.h+0.1,0));
-    h.position.copy(v);
-    stretchHandles.add(h);stretchHandles.userData.handles.push(h);
+    // 白色高光小点（中心装饰，提升对比度）
+    var core=new THREE.Mesh(new THREE.SphereGeometry(0.13,14,10),new THREE.MeshBasicMaterial({color:0xffffff,depthTest:false}));
+    core.renderOrder=999;
+    // 位置：墙高中部偏上，避免与顶部尺寸标签重叠；沿墙长方向略微外移，露出半个球体便于抓握
+    var pos=new THREE.Vector3(o.x,0,o.z).addScaledVector(axis,side*(o.w/2+0.10));
+    pos.y=+(o.h*0.62).toFixed(3);
+    h.position.copy(pos);core.position.copy(pos);
+    stretchHandles.add(h);stretchHandles.add(core);
+    stretchHandles.userData.handles.push(h);
   });
 }
 function showStretchTag(v){stretchTag.style.display=v?'block':'none';}
 function updateStretchTag(o){
   if(!stretchDrag)return;
-  var axis=stretchDrag.axis,p=new THREE.Vector3(o.x,0,o.z).addScaledVector(axis,stretchDrag.side*o.w/2);
-  p.y=o.h+0.18;var sc=projectToScreen(p);
+  var axis=stretchDrag.axis,p=new THREE.Vector3(o.x,0,o.z).addScaledVector(axis,stretchDrag.side*(o.w/2+0.10));
+  p.y=o.h*0.62+0.35;var sc=projectToScreen(p);
   stretchTag.textContent='↔ 长 '+o.w.toFixed(2)+' m';
   stretchTag.style.left=sc.x+'px';stretchTag.style.top=sc.y+'px';
 }
@@ -1877,8 +1887,8 @@ function renderProp(){
     ?'<div style="font-size:11px;color:#8a96a2;line-height:1.7">导入模型尺寸自动测得：<b style="color:#4a5a6a">'+o.w.toFixed(2)+' × '+o.d.toFixed(2)+' × '+o.h.toFixed(2)+' m</b></div>'
     :isGroup
     ?'<div style="font-size:11px;color:#8a96a2">组合对象 · '+o.childCfg.length+' 个子件（整体移动/旋转）</div>'
-    :'<div class="grid3"><input type="number" id="pW" step="0.1" value="'+o.w+'" title="宽 W"><input type="number" id="pD" step="0.1" value="'+o.d+'" title="深 D"><input type="number" id="pH" step="0.1" value="'+o.h+'" title="高 H"></div>'+
-      '<div style="font-size:10px;color:#a3adb8;margin-top:6px">占地约 <b style="color:#5d6b7a">'+areaM+' m²</b> · 顺序：宽 / 深 / 高</div>';
+    :'<div class="grid3"><div><span class="fldlab">长 X</span><input type="number" id="pW" step="0.1" value="'+o.w+'" title="长 X"></div><div><span class="fldlab">宽 Z</span><input type="number" id="pD" step="0.1" value="'+o.d+'" title="宽 Z"></div><div><span class="fldlab">高 Y</span><input type="number" id="pH" step="0.1" value="'+o.h+'" title="高 Y"></div></div>'+
+      '<div style="font-size:10px;color:#a3adb8;margin-top:7px">占地约 <b style="color:#5d6b7a">'+areaM+' m²</b></div>';
   var winExtra='';
   var walls=wallList();
   if(isOpen(o)){
@@ -1916,23 +1926,29 @@ function renderProp(){
       '<button id="pLock"><span class="ai">'+(o.locked?'🔒':'🔓')+'</span>'+(o.locked?'锁定':'解锁')+'</button>'+
       '<button id="pDel" class="del"><span class="ai">🗑</span>删除</button>'+
     '</div>'+
-    '<div class="psec"><div class="sh">放置 <span class="u">m / deg</span></div><div class="sc"><div class="grid2">'+
-      '<div><div style="font-size:10px;color:#8a96a2;margin-bottom:3px">X 坐标</div><input type="number" id="pX" step="0.1" value="'+o.x+'"></div>'+
-      '<div><div style="font-size:10px;color:#8a96a2;margin-bottom:3px">Z 坐标</div><input type="number" id="pZ" step="0.1" value="'+o.z+'"></div>'+
-      '<div><div style="font-size:10px;color:#8a96a2;margin-bottom:3px">基底标高 Y</div><input type="number" id="pY" step="0.1" value="'+yv.toFixed(2)+'"></div>'+
-      '<div><div style="font-size:10px;color:#8a96a2;margin-bottom:3px">水平旋转 Y</div><input type="number" id="pR" step="15" value="'+Math.round(o.ry*180/Math.PI)+'"></div>'+
-    '</div></div><div class="quickrow"><button id="pRot90">水平 +90°</button><button id="pRotN90">水平 −90°</button><button id="pRot180">水平 180°</button><button id="pAlign">轴对齐</button><button id="pZero">归零</button></div></div>'+
-    '<div class="psec"><div class="sh">尺寸 <span class="u">m</span></div><div class="sc">'+szHtml+'</div></div>'+
-    '<div class="psec"><div class="sh">显示</div><div class="sc" style="font-size:10.5px;color:#8a96a2;margin-bottom:3px">构件名称</div><div class="sc" style="padding-top:0"><select id="pShowName"><option value="1"'+(o.showName===false?'':' selected')+'>始终显示</option><option value="0"'+(o.showName===false?' selected':'')+'>选中时显示</option></select></div>'+
-      '<div class="sc" style="padding-top:6px">不透明度 <span id="pOpV" style="color:#5d6b7a">'+Math.round((o.opacity===undefined?1:o.opacity)*100)+'%</span><input type="range" id="pOp" min="10" max="100" value="'+Math.round((o.opacity===undefined?1:o.opacity)*100)+'" style="width:100%;margin-top:4px"></div></div>'+
-    '<div class="psec"><div class="sh">归类</div><div class="sc"><div style="font-size:10px;color:#8a96a2;margin-bottom:3px">名称</div><input type="text" id="pName" value="'+esc(o.name)+'"><div style="font-size:10px;color:#8a96a2;margin:8px 0 3px">所属区域</div><select id="pZone">'+zoneOpts+'</select></div></div>'+
+    '<div class="psec"><div class="sh">位置 <span class="u">米 / 度</span></div><div class="sc"><div class="grid2">'+
+      '<div><span class="fldlab">X 坐标</span><input type="number" id="pX" step="0.1" value="'+o.x+'"></div>'+
+      '<div><span class="fldlab">Z 坐标</span><input type="number" id="pZ" step="0.1" value="'+o.z+'"></div>'+
+      '<div><span class="fldlab">基准标高 Y</span><input type="number" id="pY" step="0.1" value="'+yv.toFixed(2)+'"></div>'+
+      '<div><span class="fldlab">水平旋转 Y</span><input type="number" id="pR" step="15" value="'+Math.round(o.ry*180/Math.PI)+'"></div>'+
+    '</div><div style="font-size:9.5px;color:#aab5c0;margin-top:7px">坐标单位 m，旋转单位 deg</div></div>'+
+      '<div class="quickrow"><button id="pRot90">水平 +90°</button><button id="pRotN90">水平 −90°</button><button id="pRot180">水平 180°</button><button id="pAlign">轴对齐</button><button id="pZero">归零</button></div></div>'+
+    '<div class="psec"><div class="sh">尺寸 <span class="u">米 · 总 '+areaM+' m²</span></div><div class="sc">'+szHtml+'</div></div>'+
+    '<div class="psec"><div class="sh">显示 <span class="u">外观 / 标注</span></div><div class="sc">'+
+      (!isModel&&!isGroup
+        ?'<span class="fldlab">构件颜色</span><div class="swatchrow"><span class="curcolor" id="pCurColor" style="background:'+o.color+'"></span><span class="hexval">'+o.color.toUpperCase()+'</span><div class="swatches" id="pSw" style="padding:0">'+SWATCH.map(function(c){return '<i data-c="'+c+'" style="background:'+c+'" class="'+(c.toLowerCase()===o.color.toLowerCase()?'on':'')+'"></i>';}).join('')+'</div></div>'
+        :'')+
+      '<div style="margin-top:9px"><span class="fldlab">构件透明度</span><div class="rangeRow"><input type="range" id="pOp" min="10" max="100" value="'+Math.round((o.opacity===undefined?1:o.opacity)*100)+'"><span class="rv" id="pOpV">'+Math.round((o.opacity===undefined?1:o.opacity)*100)+'%</span></div></div>'+
+      '<div style="margin-top:9px"><span class="fldlab">构件名称</span><select id="pShowName"><option value="1"'+(o.showName===false?'':' selected')+'>始终显示</option><option value="0"'+(o.showName===false?' selected':'')+'>选中时显示</option></select></div>'+
+    '</div></div>'+
+    '<div class="psec"><div class="sh">归类 <span class="u">信息</span></div><div class="sc"><span class="fldlab">名称</span><input type="text" id="pName" value="'+esc(o.name)+'"><span class="fldlab" style="margin-top:8px">所属区域</span><select id="pZone">'+zoneOpts+'</select></div></div>'+
     '<div class="psec"><div class="sh">模块参数 <span class="u">扩展</span></div>'+
       '<div class="meta-fld"><label>运行状态</label><select id="mRun"><option'+(meta.run==='运行中'?' selected':'')+'>运行中</option><option'+(meta.run==='待机'?' selected':'')+'>待机</option><option'+(meta.run==='停机'?' selected':'')+'>停机</option><option'+(meta.run==='维修'?' selected':'')+'>维修</option></select></div>'+
       '<div class="meta-fld"><label>工艺类型</label><input type="text" id="mCraft" value="'+esc(meta.craft||'')+'" placeholder="如：焊接 / 装配"></div>'+
       '<div class="meta-fld"><label>装机功率</label><input type="number" id="mPower" value="'+(meta.power||'')+'" placeholder="kW" step="0.1"></div>'+
-      '<div class="meta-fld"><label>设备备注</label><textarea id="mNote" placeholder="双交换台 / 自动上下料接口">'+esc(meta.note||'')+'</textarea></div>'+
     '</div>'+
-    winExtra+colors+
+    '<div class="psec"><div class="sh">备注 <span class="u">说明</span></div><div class="sc"><textarea id="mNote" class="notebox" placeholder="连通：安波 / 接口或说明">'+esc(meta.note||'')+'</textarea></div></div>'+
+    winExtra+
     '<div class="rnote">左键按住物件直接拖动；Shift/Ctrl 多选。锁定后不可移动。</div>';
   // v10 新增控件绑定
   $('#pFocus').onclick=function(){focusOn(o);};
@@ -1957,7 +1973,7 @@ function renderProp(){
   $('#pR').onchange=function(){o.ry=(parseFloat(this.value)||0)*Math.PI/180;o.mesh.rotation.y=o.ry;if(isOpen(o))onWindowMoved(o);else if(o.shape==='wall'){onWallMoved(o);refreshWallHoles(o);}pushHistory();};
   $('#pZone').onchange=function(){o.g=this.value;updateStats();pushHistory();};
   $('#pOp').oninput=function(){var v=parseFloat(this.value)/100;o.opacity=v;$('#pOpV').textContent=this.value+'%';o.mesh.traverse(function(n){if(n.isMesh&&n.material&&!n.userData.isGlass){n.material.transparent=v<1;n.material.opacity=v;}});pushHistorySoon();};
-  if(!isModel&&!isGroup)$('#pSw').querySelectorAll('i').forEach(function(el){el.onclick=function(){o.color=this.getAttribute('data-c');rebuildMesh(o);if(o.shape==='wall')refreshWallHoles(o);pushHistory();};});
+  var pSwEl=$('#pSw');if(pSwEl&&!isModel&&!isGroup)pSwEl.querySelectorAll('i').forEach(function(el){el.onclick=function(){o.color=this.getAttribute('data-c');rebuildMesh(o);if(o.shape==='wall')refreshWallHoles(o);var cc=$('#pCurColor'),hv=$('.hexval');if(cc)cc.style.background=o.color;if(hv)hv.textContent=o.color.toUpperCase();pSwEl.querySelectorAll('i').forEach(function(x){x.classList.remove('on');});this.classList.add('on');pushHistory();};});
   $('#pLock').onclick=function(){o.locked=!o.locked;this.textContent=o.locked?'🔒 已锁定':'🔓 未锁定';tc.enabled=!o.locked;pushHistory();};
   if(isOpen(o)){
     var pm=$('#pMount');if(pm)pm.onclick=function(){
