@@ -1993,7 +1993,10 @@ function objectBox(o){
 function selectionBox(){
   var box=new THREE.Box3(),n=0;
   (selection.length?selection:objects).forEach(function(o){var b=objectBox(o);if(b){box.union(b);n++;}});
-  return n?box:null;
+  if(n)return box;
+  // v38：场景里还没有物件时，“俯视/全部适配/自动对角”也能对准已导入的 CAD 底图
+  var cb=cadGroup&&cadGroup.userData&&cadGroup.userData.bbox;
+  return cb?cb.clone():null;
 }
 function animateView(target,position){
   camAnim={t0:performance.now(),dur:480,fromT:orbit.target.clone(),toT:target.clone(),fromP:camera.position.clone(),toP:position.clone()};
@@ -2428,7 +2431,7 @@ $('#libModelIn').onchange=function(){var f=this.files[0];if(f)importModelToLibra
 function rebuildModel(o){importModelFromData(o.modelData,o.modelFmt,o.name,o.x,o.z,o.ry,function(no){var i=objects.indexOf(o);if(i>=0)objects.splice(i,1);scene.remove(o.mesh);disposeMesh(o.mesh);tc.detach();renderObjList();selectOne(no);});}
 
 /* ============ 导入 CAD 底图 DXF（字段兼容新旧版） ============ */
-function clearDxf(){while(cadGroup.children.length){var c=cadGroup.children[0];cadGroup.remove(c);if(c.geometry)c.geometry.dispose();if(c.material){if(c.material.map)c.material.map.dispose();c.material.dispose();}}(cadGroup.userData.tags||[]).forEach(function(t){t.remove();});cadGroup.userData.tags=[];}
+function clearDxf(){cadGroup.userData.bbox=null;while(cadGroup.children.length){var c=cadGroup.children[0];cadGroup.remove(c);if(c.geometry)c.geometry.dispose();if(c.material){if(c.material.map)c.material.map.dispose();c.material.dispose();}}(cadGroup.userData.tags||[]).forEach(function(t){t.remove();});cadGroup.userData.tags=[];}
 $('#btnClrDxf').onclick=function(){clearDxf();toast('底图已清除');};
 $('#btnImportDxf').onclick=function(){$('#dxfIn').value='';$('#dxfIn').click();};
 function importDxfFile(f){
@@ -2538,6 +2541,12 @@ function importDxf(text){
   var parser=new DxfParser(),dxf=parser.parse(text),ents=(dxf&&dxf.entities)||[];
   if(!ents.length)throw new Error('文件中没有图形实体');
   var blocks=(dxf&&dxf.blocks)||{};
+  // v38：被关闭/冻结的图层上的实体不画（否则天花、插座管路等会叠进平面图）
+  var hiddenLayers={};
+  try{
+    var lyrMap=(dxf.tables&&dxf.tables.layer&&dxf.tables.layer.layers)||{};
+    Object.keys(lyrMap).forEach(function(n){var L=lyrMap[n];if(L&&(L.visible===false||L.frozen===true))hiddenLayers[n]=1;});
+  }catch(e){}
 
   /* ---- 1) 递归展开 INSERT 块引用为世界坐标实体（DWG 的家具/门窗常在块里） ---- */
   function makeXf(ins,base){
@@ -2554,6 +2563,10 @@ function importDxf(text){
   function walk(list,T,depth){
     if(depth>6)return;
     (list||[]).forEach(function(e){
+      // v38：跳过不可见实体——动态块的隐藏可见性状态、被擦除的图元都在块里带 visible:false，
+      //      其中还夹着半径几米的超大圆弧，正是之前“一团乱麻”的来源
+      if(e.visible===false)return;
+      if(e.layer&&hiddenLayers[e.layer])return;
       if(e.type==='INSERT'){
         var b=blocks[e.name];
         if(b&&b.entities&&b.entities.length){
@@ -2664,6 +2677,7 @@ function importDxf(text){
   if(segs.length)cadGroup.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(segs),mat));
   textList.forEach(function(t){var sp=makeLabel(t.t.slice(0,9),'#5b8fb0');sp.position.copy(T2(t.x,t.y));sp.position.y=0.3;sp.scale.set(1.4,0.35,1);sp.visible=labelVisible&&labelMode==='all';cadGroup.add(sp);(cadGroup.userData.tags=cadGroup.userData.tags||[]).push(sp);});
   var bpts=[T2(minx,miny),T2(maxx,miny),T2(maxx,maxy),T2(minx,maxy),T2(minx,miny)];cadGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(bpts),new THREE.LineBasicMaterial({color:'#d98b5f',transparent:true,opacity:0.5})));
+  cadGroup.userData.bbox=new THREE.Box3(new THREE.Box3().setFromPoints(bpts.slice(0,4)).min,new THREE.Box3().setFromPoints(bpts.slice(0,4)).max);
   window.__cadMainCluster={kept:usePoly.length,total:poly.length};
   return ents.length;
 }
