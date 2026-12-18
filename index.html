@@ -513,6 +513,7 @@ var SWATCH=['#7d9a8e','#8fae9f','#a8988a','#b39b78','#c0a882','#8a959f','#9a8fa3
 
 /* ============ 组合模型 ============ */
 function mat(c,opt){var o={color:c,roughness:0.72,metalness:0.03};if(opt)for(var k in opt)o[k]=opt[k];return new THREE.MeshStandardMaterial(o);}
+function glassMat(){return new THREE.MeshBasicMaterial({color:'#e6f7ff',transparent:true,opacity:0.18,depthWrite:false,side:THREE.FrontSide});}
 function buildShape(type,w,d,h,color){
   var g=new THREE.Group(); var base=new THREE.Color(color||'#6f8fb0');
   function shade(f){var c=base.clone();c.offsetHSL(0,0,f);return c;}
@@ -563,7 +564,7 @@ function buildShape(type,w,d,h,color){
         var fr=Math.min(w,h)*0.09;              // 框宽
         var glassH=h-fr*2, glassW=w-fr*2;
         // 玻璃（半透明）
-        var gl=new THREE.Mesh(new THREE.BoxGeometry(glassW,glassH,d*0.35),mat(new THREE.Color('#a9d2e6'),{transparent:true,opacity:0.42,roughness:0.08,metalness:0.05,side:THREE.DoubleSide}));
+        var gl=new THREE.Mesh(new THREE.BoxGeometry(glassW,glassH,d*0.35),glassMat());gl.userData.isGlass=true;
         gl.position.set(0,h/2,0);g.add(gl);
         // 窗框四边
         box(w,fr,d,shade(-0.06),0,fr/2,0,{metalness:0.25,roughness:0.4});
@@ -579,7 +580,7 @@ function buildShape(type,w,d,h,color){
       (function(){
         var fr=Math.min(w,h)*0.045;              // 细框
         var glassH=h-fr*2, glassW=w-fr*2;
-        var gl=new THREE.Mesh(new THREE.BoxGeometry(glassW,glassH,d*0.30),mat(new THREE.Color('#aad6ea'),{transparent:true,opacity:0.36,roughness:0.05,metalness:0.05,side:THREE.DoubleSide}));
+        var gl=new THREE.Mesh(new THREE.BoxGeometry(glassW,glassH,d*0.30),glassMat());gl.userData.isGlass=true;
         gl.position.set(0,h/2,0);g.add(gl);
         // 外框四边（底部框很窄，模拟落地轨道）
         box(w,fr,d,shade(-0.06),0,fr/2,0,{metalness:0.25,roughness:0.35});
@@ -661,14 +662,26 @@ function buildShape(type,w,d,h,color){
         box(fr,h,d,shade(-0.10),-w/2+fr/2,h/2,0,{roughness:0.6});
         box(fr,h,d,shade(-0.10),w/2-fr/2,h/2,0,{roughness:0.6});
         box(w,fr,d,shade(-0.10),0,h-fr/2,0,{roughness:0.6});
-        // 门扇（绕左侧轴微开）
+        // 门扇：适度开启约 26°，门板加厚、双面装饰，正反面与斜角都能看清是一扇门
         var leafW=w-fr*2, leafH=h-fr*1.3;
-        var hinge=new THREE.Group();hinge.position.set(-w/2+fr,0,0);hinge.rotation.y=-0.20;
-        var doorMat=mat(shade(0.04),{roughness:0.55});
-        var leaf=new THREE.Mesh(new THREE.BoxGeometry(leafW,leafH,d*0.32),doorMat);
+        var hinge=new THREE.Group();hinge.position.set(-w/2+fr,0,0);hinge.rotation.y=0; // 闭合嵌入墙洞，正反面完整
+        var doorMat=mat(shade(-0.03),{roughness:0.6,side:THREE.DoubleSide});
+        var leafT=Math.max(d*0.9,0.05);
+        var leaf=new THREE.Mesh(new THREE.BoxGeometry(leafW,leafH,leafT),doorMat);
         leaf.position.set(leafW/2,fr+leafH/2,0);leaf.castShadow=true;hinge.add(leaf);
-        var hnd=new THREE.Mesh(new THREE.SphereGeometry(fr*0.42,10,8),mat(new THREE.Color('#c9a24a'),{metalness:0.7,roughness:0.3}));
-        hnd.position.set(leafW-fr*1.2,fr+leafH*0.5,d*0.22);hinge.add(hnd);
+        // 双面门板装饰线（上下两道凹槽），增强"门"的辨识度
+        var inMat=mat(shade(-0.16),{roughness:0.7,side:THREE.DoubleSide});
+        [0.30,0.70].forEach(function(fy){
+          var a=new THREE.Mesh(new THREE.BoxGeometry(leafW*0.78,leafH*0.035,0.006),inMat);
+          a.position.set(leafW/2,fr+leafH*fy, leafT/2+0.003);hinge.add(a);
+          var b=new THREE.Mesh(new THREE.BoxGeometry(leafW*0.78,leafH*0.035,0.006),inMat);
+          b.position.set(leafW/2,fr+leafH*fy,-leafT/2-0.003);hinge.add(b);
+        });
+        var hndMat=mat(new THREE.Color('#d8b24f'),{metalness:0.7,roughness:0.3});
+        var hnd=new THREE.Mesh(new THREE.SphereGeometry(fr*0.5,10,8),hndMat);
+        hnd.position.set(leafW-fr*1.3,fr+leafH*0.5,leafT/2+fr*0.35);hinge.add(hnd);
+        var hnd2=new THREE.Mesh(new THREE.SphereGeometry(fr*0.5,10,8),hndMat);
+        hnd2.position.set(leafW-fr*1.3,fr+leafH*0.5,-leafT/2-fr*0.35);hinge.add(hnd2);
         g.add(hinge);
       })();break;
     default: box(w,h,d,shade(0),0,h/2,0);
@@ -726,7 +739,7 @@ var tc=new THREE.TransformControls(camera,renderer.domElement); tc.setSize(1.05)
 tc.addEventListener('dragging-changed',function(e){
   orbit.enabled=!e.value;
   if(!e.value&&selected){
-    if(isOpen(selected)&&!selected.mount){var nw=nearestWall(selected.x,selected.z,1.2);if(nw){mountWindow(selected,nw.wall,false);}}
+    if(isOpen(selected)){if(!autoSnapOpen(selected,3.5))onWindowMoved(selected);}
     syncFromMesh();
     var avoided=resolveOverlap([{o:selected}]);
     if(avoided){ // tc 拖动改的是 mesh，同步属性后重挂 gizmo
@@ -741,7 +754,7 @@ tc.addEventListener('objectChange',function(){
   if(!selected)return;
   syncFromMesh();
   if(snapOn)applySnap(selected);
-  if(isOpen(selected))onWindowMoved(selected);
+  if(isOpen(selected)){if(!autoSnapOpen(selected,2.2))onWindowMoved(selected);}
   else if(selected.shape==='wall')onWallMoved(selected);
 });
 scene.add(new THREE.HemisphereLight('#ffffff','#c4ced8',0.72));
@@ -827,7 +840,7 @@ function addObject(cfg){
   else{mesh=buildShape(shape,w,d,h,cfg.color);}
   mesh.position.set(cfg.x||0,cfg.mount? (cfg.mount.sill||0):0,cfg.z||0);
   mesh.rotation.y=cfg.ry||0;mesh.userData.id=cfg.id;
-  mesh.traverse(function(n){if(n.isMesh){n.castShadow=true;n.receiveShadow=true;}});
+  mesh.traverse(function(n){if(n.isMesh&&!n.userData.isGlass){n.castShadow=true;n.receiveShadow=true;}});
   var label=makeLabel(cfg.name,cfg.color);label.position.set(0,h+0.28,0);mesh.add(label);mesh.userData.label=label;
   scene.add(mesh);
   var o={id:cfg.id,name:cfg.name,type:cfg.type||'shape',shape:shape,g:cfg.g||'work',w:w,d:d,h:h,color:cfg.color||'#6f8fb0',x:mesh.position.x,z:mesh.position.z,ry:cfg.ry||0,mesh:mesh};
@@ -1095,9 +1108,15 @@ function addOpeningOnWall(wall,shape,u){
 function unmountWindow(win){
   if(!win.mount)return;
   var wall=objects.filter(function(o){return o.id===win.mount.wallId;})[0];
-  win.mount=null;win.mesh.position.y=0;rebuildMesh(win);
+  win.mount=null;win.mesh.position.y=0;win._holeDirty=false;rebuildMesh(win);
   if(wall)refreshWallHoles(wall);
   drawDim(win);renderProp();tip('已脱离墙体');
+}
+// 沿墙位置辅助对齐：靠左 / 居中 / 靠右（±0.3、0）
+function snapUValue(u){
+  var t=[-0.3,0,0.3],best=u,bd=0.05;
+  t.forEach(function(v){var d=Math.abs(u-v);if(d<bd){bd=d;best=v;}});
+  return Math.max(-0.42,Math.min(0.42,best));
 }
 // 窗被拖动后：若挂载，沿墙重新求 u 并贴合；若拖离过远则自动脱离
 function onWindowMoved(win){
@@ -1106,14 +1125,38 @@ function onWindowMoved(win){
   if(!wall){win.mount=null;return;}
   var p=projectToWall(win.mesh.position.x,win.mesh.position.z,wall);
   if(p.dist>1.2){unmountWindow(win);return;}
-  var u=Math.max(-0.42,Math.min(0.42,p.u));
+  var u=snapUValue(Math.max(-0.42,Math.min(0.42,p.u)));
+  var changed=Math.abs(u-(win.mount.u||0))>0.002||Math.abs((wall.ry||0)-(win.ry||0))>0.001;
+  var dirty=!!win._holeDirty;
   win.mount.u=+u.toFixed(3);
   var ry=wall.ry||0,uLen=u*wall.w;
   win.mesh.position.x=wall.x+uLen*Math.cos(ry);
   win.mesh.position.z=wall.z+uLen*Math.sin(ry);
   win.mesh.rotation.y=ry;
   win.x=+win.mesh.position.x.toFixed(2);win.z=+win.mesh.position.z.toFixed(2);win.ry=ry;
-  refreshWallHoles(wall);
+  if(changed||dirty){refreshWallHoles(wall);win._holeDirty=false;}
+}
+// 拖动门窗时实时吸附到最近墙面：未挂载则自动挂载，已挂载则继续沿墙对齐
+function autoSnapOpen(o,maxDist){
+  if(!isOpen(o)||o.locked)return false;
+  if(!o.mount){
+    var near=nearestWall(o.mesh.position.x,o.mesh.position.z,maxDist===undefined?2.2:maxDist);
+    if(!near)return false;
+    var wall=near.wall;
+    var u=snapUValue(Math.max(-0.42,Math.min(0.42,near.u||0)));
+    var defSill=(o.shape==='door'||o.shape==='floorwin')?0:DEFAULT_SILL;
+    var s=defSill;if(s+o.h>wall.h-0.05)s=Math.max(0,wall.h-o.h-0.05);
+    o.mount={wallId:wall.id,u:+u.toFixed(3),sill:+s.toFixed(2)};
+    o._holeDirty=true;
+    var ry=wall.ry||0,uLen=u*wall.w;
+    o.mesh.position.x=wall.x+uLen*Math.cos(ry);
+    o.mesh.position.z=wall.z+uLen*Math.sin(ry);
+    o.mesh.rotation.y=ry;
+    o.x=+o.mesh.position.x.toFixed(2);o.z=+o.mesh.position.z.toFixed(2);o.ry=ry;
+  }
+  if(!o._holeChecked){o._holeDirty=true;o._holeChecked=true;}
+  onWindowMoved(o);
+  return true;
 }
 // 墙被移动/旋转后：带动挂在其上的窗
 function onWallMoved(wall){
@@ -1194,16 +1237,18 @@ function applySnap(o){
    若相交，按吸附步长螺旋向外搜索最近的无重叠落点，整组平移过去。 */
 function footprintOf(o){
   if(!o||!o.mesh||o.visible===false)return null;
-  if(o.shape==='wall'||o.group||o.mount||isOpen(o))return null; // 墙/门窗/嵌墙/组合不参与
+  if(o.group||o.mount||isOpen(o))return null; // 门窗/嵌墙/组合不参与；墙参与防重叠（门窗挂墙上随墙走）
   var w=o.w||1,d=o.d||1,ry=o.ry||0;
   var c=Math.abs(Math.cos(ry)),s=Math.abs(Math.sin(ry));
   var fx=w*c+d*s, fz=w*s+d*c;             // 旋转后的轴对齐占地尺寸
-  return {o:o,x:o.x,z:o.z,hw:fx/2,hd:fz/2,y0:(o.mesh.position.y||0),y1:(o.mesh.position.y||0)+(o.h||1)};
+  return {o:o,x:o.x,z:o.z,hw:fx/2,hd:fz/2,y0:(o.mesh.position.y||0),y1:(o.mesh.position.y||0)+(o.h||1),wall:o.shape==='wall',ry:o.ry||0};
 }
 function boxesHit(a,b,tol){
   tol=tol||0.02;
   // XZ 占地相交，且高度区间有交集（避免把挂高的油烟机与下方灶台误判）
   if(a.y1<=b.y0+tol||b.y1<=a.y0+tol)return false;
+  // 两堵墙垂直相交＝正常墙角（建房拼接），不算重叠；只有近乎平行的叠墙才需要错开
+  if(a.wall&&b.wall){if(Math.abs(Math.cos((a.ry||0)-(b.ry||0)))<0.55)return false;}
   return Math.abs(a.x-b.x) < (a.hw+b.hw)-tol && Math.abs(a.z-b.z) < (a.hd+b.hd)-tol;
 }
 function groupHitsAny(movers,others){
@@ -1248,6 +1293,7 @@ function resolveOverlap(recs){
     var o=r.o;if(ids[o.id]===undefined||o.group||o.mount||isOpen(o))return;
     o.mesh.position.x=+(o.x+off.dx).toFixed(3);o.mesh.position.z=+(o.z+off.dz).toFixed(3);
     o.x=+o.mesh.position.x.toFixed(2);o.z=+o.mesh.position.z.toFixed(2);
+    if(o.shape==='wall')onWallMoved(o); // 墙被推开时，嵌在其上的门窗跟着走
   });
   return true;
 }
@@ -1329,11 +1375,12 @@ window.addEventListener('pointermove',function(e){
     if(Math.abs(e.clientX-objDrag.sx)+Math.abs(e.clientY-objDrag.sy)>5)objDrag.moved=true;
     var mainRec=null;objDrag.recs.forEach(function(r){if(r.o===objDrag.main)mainRec=r;});
     var dx=dragDelta.x,dz=dragDelta.z;
-    if(snapOn&&mainRec){var s=snapStep;dx=Math.round((mainRec.x+dx)/s)*s-mainRec.x;dz=Math.round((mainRec.z+dz)/s)*s-mainRec.z;}
+    if(snapOn&&mainRec&&!isOpen(objDrag.main)){var s=snapStep;dx=Math.round((mainRec.x+dx)/s)*s-mainRec.x;dz=Math.round((mainRec.z+dz)/s)*s-mainRec.z;}
     objDrag.recs.forEach(function(r){
       r.o.mesh.position.x=+(r.x+dx).toFixed(3);r.o.mesh.position.z=+(r.z+dz).toFixed(3);
       r.o.x=+r.o.mesh.position.x.toFixed(2);r.o.z=+r.o.mesh.position.z.toFixed(2);
       if(r.o.shape==='wall')onWallMoved(r.o);
+      else if(isOpen(r.o))autoSnapOpen(r.o,2.2);
     });
     updateSelHighlight();if(selected&&dimOn)drawDim(selected);
     return;
@@ -1358,7 +1405,7 @@ window.addEventListener('pointerup',function(e){
     var recs=objDrag.recs,moved=objDrag.moved;
     objDrag=null;selStart=null;renderer.domElement.style.cursor='';orbit.enabled=true;
     if(moved){
-      recs.forEach(function(r){if(isOpen(r.o)&&r.o.mount)onWindowMoved(r.o);});
+      recs.forEach(function(r){if(isOpen(r.o))autoSnapOpen(r.o,3.5);});
       var avoided=resolveOverlap(recs);
       updateSelHighlight();if(selected&&dimOn)drawDim(selected);
       pushHistory();tip(avoided?'检测到重叠，已自动错开到空位':'已移动 '+(recs.length>1?recs.length+' 个对象':'物件'));
@@ -1512,7 +1559,7 @@ function libCard(it,isCustom){
     var px=Math.round(((n%6-3)*2.2)/snapStep)*snapStep,pz=Math.round((Math.floor(n/6)*2.2-2)/snapStep)*snapStep;
     if(it.type==='model'&&it.modelData){importModelFromData(it.modelData,it.modelFmt,it.name,px,pz,0,function(o){selectOne(o);if($('#side').classList.contains('hidden'))toggleSide(true);});return;}
     var o=addObject({id:uid++,name:it.name,type:'shape',shape:it.shape||'box',g:['work','home','build'].indexOf(it.g)>=0?it.g:'work',w:it.w,d:it.d,h:it.h,color:it.icon,x:px,z:pz});
-    if(isOpen(o)){var near=nearestWall(px,pz,3.5);if(near){mountWindow(o,near.wall,false);pushHistory();}}
+    if(isOpen(o)){if(autoSnapOpen(o,3.5))pushHistory();}
     if(o.shape==='wall')refreshWallHoles(o);
     selectOne(o);if($('#side').classList.contains('hidden'))toggleSide(true);
   };
