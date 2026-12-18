@@ -1327,7 +1327,7 @@ function projectToScreen(v3){var v=v3.clone().project(camera),r=renderer.domElem
 function dimTag(text,world){var t=document.createElement('div');t.className='dim-tag';t.textContent=text;var p=projectToScreen(world);t.style.left=p.x+'px';t.style.top=p.y+'px';vp.appendChild(t);dimGroup.userData.tags.push(t);}
 function drawDim(o){
   clearDim();if(!dimOn||!labelVisible||!o)return;
-  var bb=new THREE.Box3().setFromObject(o.mesh);if(bb.isEmpty())return;
+  var bb=objectBox(o);if(!bb||bb.isEmpty())return;
   var mn=bb.min,mx=bb.max,y=0.06;
   var a=new THREE.Vector3(mn.x,y,mn.z),b=new THREE.Vector3(mx,y,mn.z),c=new THREE.Vector3(mx,y,mx.z),d=new THREE.Vector3(mn.x,y,mx.z);
   var ln=new THREE.Line(new THREE.BufferGeometry().setFromPoints([a,b,c,d,a]),new THREE.LineDashedMaterial({color:0x31607f,dashSize:0.18,gapSize:0.12,transparent:true,opacity:0.9}));ln.computeLineDistances();dimGroup.add(ln);
@@ -1436,7 +1436,7 @@ function boxSelect(a,b,additive){
   var x1=Math.min(a.x,b.x)-r.left,x2=Math.max(a.x,b.x)-r.left,y1=Math.min(a.y,b.y)-r.top,y2=Math.max(a.y,b.y)-r.top;
   var hits=[];
   objects.forEach(function(o){
-    var bb=new THREE.Box3().setFromObject(o.mesh);if(bb.isEmpty())return;
+    var bb=objectBox(o);if(!bb||bb.isEmpty())return;
     var c=bb.getCenter(new THREE.Vector3()).project(camera);
     var sx=(c.x+1)/2*r.width,sy=(-c.y+1)/2*r.height;
     if(c.z<1&&sx>=x1&&sx<=x2&&sy>=y1&&sy<=y2)hits.push(o);
@@ -1477,7 +1477,7 @@ $('#ctxGroup').onclick=function(){$('#ctxmenu').style.display='none';makeGroup()
 function makeGroup(){
   if(selection.length<2){toast('请先框选多个对象');return;}
   var grp=new THREE.Group(),center=new THREE.Vector3();
-  selection.forEach(function(o){var bb=new THREE.Box3().setFromObject(o.mesh);center.add(bb.getCenter(new THREE.Vector3()));});
+  selection.forEach(function(o){var bb=objectBox(o);if(bb)center.add(bb.getCenter(new THREE.Vector3()));});
   center.divideScalar(selection.length);center.y=0;
   var childCfg=selection.map(function(o){return{name:o.name,type:o.type,shape:o.shape,g:o.g,w:o.w,d:o.d,h:o.h,color:o.color,x:o.x-center.x,z:o.z-center.z,ry:o.ry,modelData:o.modelData,modelFmt:o.modelFmt};});
   var childIds=selection.map(function(o){return o.id;});
