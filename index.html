@@ -403,6 +403,7 @@ header .ico{ font-size:13px; }
       <div class="sep"></div>
       <button id="btnSnap" class="on" title="网格吸附">⊕ 吸附</button>
       <select id="snapStep" title="吸附间距"><option value="0.1">0.1 m</option><option value="0.25">0.25 m</option><option value="0.5" selected>0.5 m</option><option value="1">1 m</option></select>
+      <button id="btnNoOverlap" class="on" title="放下物件时自动错开重叠（再点关闭）">▣ 防重叠</button>
       <div class="sep"></div>
       <button id="btnDim" class="on" title="尺寸标注">⇔ 标注</button>
       <button id="btnLabel" class="on" title="切换标签：全显 / 仅选中 / 隐藏">🏷 标签：选中</button>
@@ -726,7 +727,14 @@ tc.addEventListener('dragging-changed',function(e){
   orbit.enabled=!e.value;
   if(!e.value&&selected){
     if(isOpen(selected)&&!selected.mount){var nw=nearestWall(selected.x,selected.z,1.2);if(nw){mountWindow(selected,nw.wall,false);}}
+    syncFromMesh();
+    var avoided=resolveOverlap([{o:selected}]);
+    if(avoided){ // tc 拖动改的是 mesh，同步属性后重挂 gizmo
+      selected.mesh.position.x=selected.x;selected.mesh.position.z=selected.z;
+      tc.attach(selected.mesh);updateSelHighlight();if(dimOn)drawDim(selected);
+    }
     pushHistory();
+    if(avoided)tip('检测到重叠，已自动错开到空位');
   }
 });
 tc.addEventListener('objectChange',function(){
@@ -750,6 +758,7 @@ var cadGroup=new THREE.Group();scene.add(cadGroup);
 var objects=[], selected=null, selection=[], uid=1, groupNo=1;
 var toolMode='translate';
 var snapOn=true, snapStep=0.5, dimOn=true, shadowOn=true, gridOn=true;
+var noOverlapOn=true; // 放下物件时自动错开重叠
 var measureMode=false, measurePts=[], measureGroup=new THREE.Group();measureGroup.userData.tags=[];scene.add(measureGroup);
 var drawMode=false, drawPts=[], drawGroup=new THREE.Group();scene.add(drawGroup);
 var dimGroup=new THREE.Group();dimGroup.userData.tags=[];scene.add(dimGroup);
@@ -1143,6 +1152,70 @@ function applySnap(o){
   o.x=+o.mesh.position.x.toFixed(2);o.z=+o.mesh.position.z.toFixed(2);o.ry=+o.mesh.rotation.y.toFixed(3);
 }
 
+/* ===== 防重叠：放下时自动错开（v20） =====
+   思路：只处理落地、有明确占地的普通物件；墙、门窗、嵌墙件、组合不作为检测对象。
+   把本次拖动的一组物件视为刚体，检测它们与场景其他物件在 XZ 平面的占地是否相交；
+   若相交，按吸附步长螺旋向外搜索最近的无重叠落点，整组平移过去。 */
+function footprintOf(o){
+  if(!o||!o.mesh||o.visible===false)return null;
+  if(o.shape==='wall'||o.group||o.mount||isOpen(o))return null; // 墙/门窗/嵌墙/组合不参与
+  var w=o.w||1,d=o.d||1,ry=o.ry||0;
+  var c=Math.abs(Math.cos(ry)),s=Math.abs(Math.sin(ry));
+  var fx=w*c+d*s, fz=w*s+d*c;             // 旋转后的轴对齐占地尺寸
+  return {o:o,x:o.x,z:o.z,hw:fx/2,hd:fz/2,y0:(o.mesh.position.y||0),y1:(o.mesh.position.y||0)+(o.h||1)};
+}
+function boxesHit(a,b,tol){
+  tol=tol||0.02;
+  // XZ 占地相交，且高度区间有交集（避免把挂高的油烟机与下方灶台误判）
+  if(a.y1<=b.y0+tol||b.y1<=a.y0+tol)return false;
+  return Math.abs(a.x-b.x) < (a.hw+b.hw)-tol && Math.abs(a.z-b.z) < (a.hd+b.hd)-tol;
+}
+function groupHitsAny(movers,others){
+  for(var i=0;i<movers.length;i++)for(var j=0;j<others.length;j++)
+    if(boxesHit(movers[i],others[j]))return true;
+  return false;
+}
+// 以整组当前位置为基准，返回 {dx,dz} 最小平移量；找不到返回 null
+function findFreeOffset(movers,others){
+  if(!groupHitsAny(movers,others))return {dx:0,dz:0};
+  var step=snapOn?snapStep:0.25;
+  var maxRing=Math.max(8,Math.ceil(10/step)); // 搜索半径上限 ~10m
+  // 记录初始 x/z
+  var bx=movers.map(function(f){return f.x;}),bz=movers.map(function(f){return f.z;});
+  for(var ring=1;ring<=maxRing;ring++){
+    var found=null;
+    for(var ix=-ring;ix<=ring&&!found;ix++)for(var iz=-ring;iz<=ring&&!found;iz++){
+      if(Math.max(Math.abs(ix),Math.abs(iz))!==ring)continue; // 只看环上的格子
+      var dx=ix*step,dz=iz*step;
+      for(var k=0;k<movers.length;k++){movers[k].x=bx[k]+dx;movers[k].z=bz[k]+dz;}
+      if(!groupHitsAny(movers,others))found={dx:dx,dz:dz};
+    }
+    if(found){ // 还原测试位，交给调用方应用
+      for(var k=0;k<movers.length;k++){movers[k].x=bx[k];movers[k].z=bz[k];}
+      return found;
+    }
+  }
+  for(var k=0;k<movers.length;k++){movers[k].x=bx[k];movers[k].z=bz[k];}
+  return null;
+}
+// recs: [{o:物件}]；返回是否发生了避让
+function resolveOverlap(recs){
+  if(!noOverlapOn||!recs||!recs.length)return false;
+  var movers=[],ids={};
+  recs.forEach(function(r){var f=footprintOf(r.o);if(f){movers.push(f);ids[r.o.id]=1;}});
+  if(!movers.length)return false;
+  var others=[];
+  objects.forEach(function(o){if(!ids[o.id]){var f=footprintOf(o);if(f)others.push(f);}});
+  var off=findFreeOffset(movers,others);
+  if(!off||(off.dx===0&&off.dz===0))return false;
+  recs.forEach(function(r){
+    var o=r.o;if(ids[o.id]===undefined||o.group||o.mount||isOpen(o))return;
+    o.mesh.position.x=+(o.x+off.dx).toFixed(3);o.mesh.position.z=+(o.z+off.dz).toFixed(3);
+    o.x=+o.mesh.position.x.toFixed(2);o.z=+o.mesh.position.z.toFixed(2);
+  });
+  return true;
+}
+
 /* ============ 统计 / 指北针 ============ */
 function updateStats(){
   var n=objects.length,dev=0,fac=0,area=0;
@@ -1250,8 +1323,9 @@ window.addEventListener('pointerup',function(e){
     objDrag=null;selStart=null;renderer.domElement.style.cursor='';orbit.enabled=true;
     if(moved){
       recs.forEach(function(r){if(isOpen(r.o)&&r.o.mount)onWindowMoved(r.o);});
+      var avoided=resolveOverlap(recs);
       updateSelHighlight();if(selected&&dimOn)drawDim(selected);
-      pushHistory();tip('已移动 '+(recs.length>1?recs.length+' 个对象':'物件'));
+      pushHistory();tip(avoided?'检测到重叠，已自动错开到空位':'已移动 '+(recs.length>1?recs.length+' 个对象':'物件'));
     }
     return;
   }
@@ -1724,6 +1798,7 @@ $('#btnMeasure').onclick=function(){setTool('measure');};
 $('#btnDraw').onclick=function(){setTool('draw');};
 $('#btnSnap').onclick=function(){snapOn=!snapOn;this.classList.toggle('on',snapOn);tip(snapOn?'网格吸附：开（'+snapStep+'m）':'网格吸附：关');};
 $('#snapStep').onchange=function(){snapStep=parseFloat(this.value)||0.5;tip('吸附间距：'+snapStep+' m');};
+$('#btnNoOverlap').onclick=function(){noOverlapOn=!noOverlapOn;this.classList.toggle('on',noOverlapOn);tip(noOverlapOn?'防重叠：开（放下时自动错开）':'防重叠：关（可自由叠放）');};
 $('#btnDim').onclick=function(){dimOn=!dimOn;this.classList.toggle('on',dimOn);drawDim(selected);};
 $('#btnLabel').onclick=cycleLabelMode;
 $('#btnShadow').onclick=function(){
