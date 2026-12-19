@@ -335,7 +335,7 @@ header .ico{ font-size:13px; }
 <div id="app">
   <header>
     <div class="brand"><span class="mark"><i></i><i></i><i></i><i></i></span><span class="btxt">FACTORY LAYOUT<span class="sub">3D PLANNING STUDIO</span></span></div>
-    <div class="projchip" title="当前方案"><span class="savedot"></span>项目：<span id="projName" style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">三维模拟布局图</span> <b id="verTag" style="color:#2f7fb8;font-weight:700;margin-left:4px">v49</b></div>
+    <div class="projchip" title="当前方案"><span class="savedot"></span>项目：<span id="projName" style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">三维模拟布局图</span> <b id="verTag" style="color:#2f7fb8;font-weight:700;margin-left:4px">v50</b></div>
     <div class="grow"></div>
     <button class="topbtn" id="btnImportModel">⬆ 导入模型</button>
     <button class="topbtn" id="btnImportDxf">⬒ 导入CAD</button>
@@ -570,7 +570,7 @@ header .ico{ font-size:13px; }
 <script>
 (function(){
 'use strict';
-window.__appVersion='v49';
+window.__appVersion='v50';
 var $=function(s){return document.querySelector(s)};
 var vp=$('#viewport');
 function toast(t,ms){var e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast._t);toast._t=setTimeout(function(){e.style.display='none';},ms||2200);}
@@ -1975,10 +1975,37 @@ var dragPlane=new THREE.Plane(),dragAnchor=new THREE.Vector3(),dragHit=new THREE
 function setMouseRay(e){var r=renderer.domElement.getBoundingClientRect();mouse.x=((e.clientX-r.left)/r.width)*2-1;mouse.y=-((e.clientY-r.top)/r.height)*2+1;ray.setFromCamera(mouse,camera);}
 function pickObject(e){
   setMouseRay(e);
-  var hits=ray.intersectObjects(objects.map(function(o){return o.mesh;}),true);
-  if(!hits.length)return null;
-  var node=hits[0].object;while(node&&node.userData.id===undefined)node=node.parent;
-  return objects.filter(function(x){return x.id===(node?node.userData.id:null);})[0]||null;
+  var cand=objects.filter(function(o){return o.visible!==false&&o.mesh;});
+  var hits=ray.intersectObjects(cand.map(function(o){return o.mesh;}),true);
+  // v50：不再只看 hits[0]。标签 Sprite、包围盒描边、透明描边等辅助网格可能排在前面且没有 id，
+  // 逐个往后找第一个能映射到真实对象的命中，避免“部分墙体明明看得见却点不中”。
+  for(var i=0;i<hits.length;i++){
+    var node=hits[i].object;
+    while(node&&node.userData.id===undefined)node=node.parent;
+    if(!node)continue;
+    var o=objects.filter(function(x){return x.id===node.userData.id;})[0];
+    if(o)return o;
+  }
+  // v50 屏幕空间容错：薄墙（深 0.2m）在斜视角下投影只有几像素，射线常从墙边擦过 → 一个 hit 都没有。
+  // 没命中时，点在某个对象屏幕投影的 9px 邻域内也算命中，取最近的一个。
+  var r=renderer.domElement.getBoundingClientRect();
+  var px=e.clientX-r.left,py=e.clientY-r.top,best=null,bestD=9,c=new THREE.Vector3();
+  cand.forEach(function(o){
+    var bb;try{bb=objectBox(o);}catch(err){return;}
+    if(!bb||bb.isEmpty())return;
+    var minx=1e9,maxx=-1e9,miny=1e9,maxy=-1e9,ok=false;
+    for(var k=0;k<8;k++){
+      c.set(k&1?bb.max.x:bb.min.x,k&2?bb.max.y:bb.min.y,k&4?bb.max.z:bb.min.z).project(camera);
+      if(c.z>=1)continue;
+      var sx=(c.x+1)/2*r.width,sy=(-c.y+1)/2*r.height;
+      if(sx<minx)minx=sx;if(sx>maxx)maxx=sx;if(sy<miny)miny=sy;if(sy>maxy)maxy=sy;ok=true;
+    }
+    if(!ok)return;
+    var dx=Math.max(minx-px,0,px-maxx),dy=Math.max(miny-py,0,py-maxy);
+    var d=Math.sqrt(dx*dx+dy*dy);
+    if(d<bestD){bestD=d;best=o;}
+  });
+  return best;
 }
 /* ===== v31 端点拉伸：选中墙拖两端手柄改长度 ===== */
 var stretchHandles=new THREE.Group();stretchHandles.userData.handles=[];scene.add(stretchHandles);
@@ -2193,20 +2220,14 @@ function boxSelect(a,b,additive){
   tip(selection.length?'已选中 '+selection.length+' 个对象'+(selection.length>1?'（右键可建组 / 阵列）':''):'未框到对象');
 }
 function clickSelect(e,additive){
-  var r=renderer.domElement.getBoundingClientRect();
-  mouse.x=((e.clientX-r.left)/r.width)*2-1;mouse.y=-((e.clientY-r.top)/r.height)*2+1;
-  ray.setFromCamera(mouse,camera);
-  var hits=ray.intersectObjects(objects.map(function(o){return o.mesh;}),true);
-  if(hits.length){
-    var node=hits[0].object;while(node&&node.userData.id===undefined)node=node.parent;
-    var o=objects.filter(function(x){return x.id===(node?node.userData.id:null);})[0];
-    if(o){
-      if(additive){var i=selection.indexOf(o);if(i>=0)selection.splice(i,1);else selection.push(o);}
-      else selection=[o];
-      if(selection.length===1){selected=selection[0];tc.attach(selected.mesh);tc.enabled=!selected.locked;drawDim(selected);}
-      else{selected=null;tc.detach();clearDim();}
-      renderProp();renderObjList();return;
-    }
+  // v50：复用 pickObject 的健壮拾取（遍历全部命中 + 屏幕容错），消除“点不到部分墙体”
+  var o=pickObject(e);
+  if(o){
+    if(additive){var i=selection.indexOf(o);if(i>=0)selection.splice(i,1);else selection.push(o);}
+    else selection=[o];
+    if(selection.length===1){selected=selection[0];tc.attach(selected.mesh);tc.enabled=!selected.locked;drawDim(selected);}
+    else{selected=null;tc.detach();clearDim();}
+    renderProp();renderObjList();return;
   }
   if(!additive)clearSelection();
 }
@@ -4039,6 +4060,24 @@ try{
   }
 }catch(e){if(location.hash.indexOf('#scene=')===0)toast('分享链接无效或已损坏',3200);}
 
+/* v50：点选诊断——传屏幕坐标，返回射线命中的所有对象名 + 最终选中者，用于排查“点不到墙” */
+window.__pickDbg=function(clientX,clientY){
+  var r=renderer.domElement.getBoundingClientRect();
+  mouse.x=((clientX-r.left)/r.width)*2-1;mouse.y=-((clientY-r.top)/r.height)*2+1;
+  ray.setFromCamera(mouse,camera);
+  var cand=objects.filter(function(o){return o.visible!==false&&o.mesh;});
+  var hits=ray.intersectObjects(cand.map(function(o){return o.mesh;}),true);
+  var chain=[];
+  for(var i=0;i<Math.min(hits.length,8);i++){
+    var node=hits[i].object,nm=node.name||node.type,id=null;
+    while(node&&node.userData.id===undefined)node=node.parent;
+    if(node)id=node.userData.id;
+    var o=objects.filter(function(x){return x.id===id;})[0];
+    chain.push({mesh:nm,id:id,obj:o?o.name:null,dist:+hits[i].distance.toFixed(2)});
+  }
+  var picked=pickObject({clientX:clientX,clientY:clientY});
+  return {hits:hits.length,chain:chain,picked:picked?picked.name:null};
+};
 window.__stretchInfo=function(){
   var rect=renderer.domElement.getBoundingClientRect();
   var hs=(stretchHandles.userData.handles||[]).map(function(h){var v=h.getWorldPosition(new THREE.Vector3()).project(camera);return{x:+(((v.x+1)/2)*rect.width+rect.left).toFixed(1),y:+(((-v.y+1)/2)*rect.height+rect.top).toFixed(1)};});
