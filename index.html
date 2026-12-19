@@ -299,7 +299,7 @@ header .ico{ font-size:13px; }
 <div id="app">
   <header>
     <div class="brand"><span class="mark"><i></i><i></i><i></i><i></i></span><span class="btxt">FACTORY LAYOUT<span class="sub">3D PLANNING STUDIO</span></span></div>
-    <div class="projchip"><span class="savedot"></span>项目：三维模拟布局图 <b id="verTag" style="color:#2f7fb8;font-weight:700;margin-left:4px">v46</b></div>
+    <div class="projchip"><span class="savedot"></span>项目：三维模拟布局图 <b id="verTag" style="color:#2f7fb8;font-weight:700;margin-left:4px">v47</b></div>
     <div class="grow"></div>
     <button class="topbtn" id="btnImportModel">⬆ 导入模型</button>
     <button class="topbtn" id="btnImportDxf">⬒ 导入CAD</button>
@@ -520,7 +520,7 @@ header .ico{ font-size:13px; }
 <script>
 (function(){
 'use strict';
-window.__appVersion='v46';
+window.__appVersion='v47';
 var $=function(s){return document.querySelector(s)};
 var vp=$('#viewport');
 function toast(t,ms){var e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast._t);toast._t=setTimeout(function(){e.style.display='none';},ms||2200);}
@@ -1753,13 +1753,14 @@ function clearSelection(){selection=[];selected=null;tc.detach();clearDim();clea
 function selectOne(o){
   if(!o){clearSelection();return;}
   selection=[o];selected=o;tc.attach(o.mesh);tc.enabled=!o.locked;drawDim(o);refreshSelHighlight();applyLabelVisibility();renderProp();renderObjList();
-  if(stretchMode){tc.detach();if(o.shape==='wall'&&!o.locked)buildStretchHandles(o);else clearStretchHandles();}
+  if(stretchMode){tc.detach();if(o.shape==='wall'&&!o.locked)buildStretchHandles(o);else{clearStretchHandles();if(o.shape==='wall'&&o.locked)tip('这面墙已锁定：先在右侧属性面板点「解锁」再拉伸',3600);}}
 }
 function selectMany(arr,additive){
   if(!additive){selection=arr.slice();}
   else{arr.forEach(function(o){if(selection.indexOf(o)<0)selection.push(o);});}
   if(selection.length===1){selected=selection[0];tc.attach(selected.mesh);tc.enabled=!selected.locked;drawDim(selected);}
   else{selected=null;tc.detach();clearDim();}
+  if(stretchMode){tc.detach();if(selected&&selected.shape==='wall'&&!selected.locked)buildStretchHandles(selected);else clearStretchHandles();}
   refreshSelHighlight();applyLabelVisibility();renderProp();renderObjList();
 }
 function syncFromMesh(){
@@ -1947,20 +1948,28 @@ function buildStretchHandles(o){
   var q=o.mesh.getWorldQuaternion(new THREE.Quaternion());
   var axis=new THREE.Vector3(1,0,0).applyQuaternion(q);axis.y=0;
   if(axis.lengthSq()<1e-6)axis.set(1,0,0);axis.normalize();
+  var baseY=(o.mesh.position.y||0);
+  // v47：手柄随相机距离等比放大，保证屏幕上始终约 15px 半径，拉远拉近都看得见、点得中
+  var midY=baseY+o.h*0.62;
+  var dist=camera.position.distanceTo(new THREE.Vector3(o.x,midY,o.z));
+  var hr=Math.max(0.16,Math.min(0.85,dist*0.014));
   [-1,1].forEach(function(side){
-    // 蓝色实心球（可点击命中体，尺寸收敛，够抓握即可）
-    var h=new THREE.Mesh(new THREE.SphereGeometry(0.17,16,12),new THREE.MeshBasicMaterial({color:0x1a7fd0,depthTest:false,transparent:true,opacity:0.97}));
+    // 蓝色实心球（可见手柄）
+    var h=new THREE.Mesh(new THREE.SphereGeometry(hr,18,12),new THREE.MeshBasicMaterial({color:0x1a7fd0,depthTest:false,transparent:true,opacity:0.97}));
     h.userData.stretchEnd=side;h.renderOrder=998;
     // 白色高光小点（中心装饰）
-    var core=new THREE.Mesh(new THREE.SphereGeometry(0.065,14,10),new THREE.MeshBasicMaterial({color:0xffffff,depthTest:false}));
+    var core=new THREE.Mesh(new THREE.SphereGeometry(hr*0.36,14,10),new THREE.MeshBasicMaterial({color:0xffffff,depthTest:false}));
     core.renderOrder=999;
-    // 位置：墙高中部偏上，避免与顶部尺寸标签重叠；沿墙长方向略微外移，露出半个球体便于抓握
-    var pos=new THREE.Vector3(o.x,0,o.z).addScaledVector(axis,side*(o.w/2+0.10));
-    pos.y=+(o.h*0.62).toFixed(3);
-    h.position.copy(pos);core.position.copy(pos);
-    stretchHandles.add(h);stretchHandles.add(core);
-    stretchHandles.userData.handles.push(h);
+    // 透明大命中球（v47：不用精准点在小球上，命中半径 = 可见球 2.3 倍）
+    var pick=new THREE.Mesh(new THREE.SphereGeometry(hr*2.3,12,8),new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false,depthTest:false,transparent:true,opacity:0}));
+    pick.userData.stretchEnd=side;pick.userData.stretchPick=true;pick.renderOrder=997;
+    var pos=new THREE.Vector3(o.x,0,o.z).addScaledVector(axis,side*(o.w/2+hr*0.5));
+    pos.y=midY;
+    h.position.copy(pos);core.position.copy(pos);pick.position.copy(pos);
+    stretchHandles.add(pick);stretchHandles.add(h);stretchHandles.add(core);
+    stretchHandles.userData.handles.push(pick,h);
   });
+  stretchHandles.updateMatrixWorld(true);
 }
 function showStretchTag(v){stretchTag.style.display=v?'block':'none';}
 function updateStretchTag(o){
@@ -1977,21 +1986,30 @@ function startStretch(e,h){
   var axis=new THREE.Vector3(1,0,0).applyQuaternion(q);axis.y=0;
   if(axis.lengthSq()<1e-6)axis.set(1,0,0);axis.normalize();
   var fixed=new THREE.Vector3(o.x,0,o.z).addScaledVector(axis,-side*o.w/2);
+  // v47：用“过手柄、正对相机”的平面承接鼠标，不再和 y=0 地面求交——
+  // 低视角（正/后/左/右视或俯角很小的斜视）下鼠标稍往上抬，射线打不到地面，旧逻辑会直接 return，表现就是“拖了没反应”。
+  var hp=h.getWorldPosition(new THREE.Vector3());
+  var nrm=camera.getWorldDirection(new THREE.Vector3()).negate();
+  if(nrm.lengthSq()<1e-6)return;
+  var plane=new THREE.Plane().setFromNormalAndCoplanarPoint(nrm,hp);
   setMouseRay(e);var hit=new THREE.Vector3();
-  if(!ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),hit))return;
-  stretchDrag={o:o,side:side,axis:axis,fixed:fixed,startW:o.w,moved:false,sx:e.clientX,sy:e.clientY};
+  if(!ray.ray.intersectPlane(plane,hit))hit.copy(hp);
+  stretchDrag={o:o,side:side,axis:axis,fixed:fixed,plane:plane,startW:o.w,startHit:hit.clone(),moved:false,sx:e.clientX,sy:e.clientY,lastLen:o.w};
   renderer.domElement.style.cursor='ew-resize';orbit.enabled=false;showStretchTag(true);updateStretchTag(o);
 }
 function onStretchMove(e){
   var d=stretchDrag,o=d.o;
   if(Math.abs(e.clientX-d.sx)+Math.abs(e.clientY-d.sy)>3)d.moved=true;
   setMouseRay(e);var hit=new THREE.Vector3();
-  if(!ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),hit))return;
-  var proj=hit.clone().sub(d.fixed).dot(d.axis)*d.side;
+  if(!ray.ray.intersectPlane(d.plane,hit))return;
+  // v47：按“相对按下点的位移”计算新长度，抓着手柄那一下墙长不会先跳半个球径
+  var proj=d.startW+hit.clone().sub(d.startHit).dot(d.axis)*d.side;
   var minL=Math.max(o.d*2,0.4);
   var newLen=Math.max(minL,proj);
   if(snapOn)newLen=Math.max(minL,Math.round(newLen/snapStep)*snapStep);
   newLen=Math.min(newLen,60);
+  if(Math.abs(newLen-d.lastLen)<1e-4)return;   // 长度没变就不重建网格，减少抖动/闪烁
+  d.lastLen=newLen;
   var nc=d.fixed.clone().addScaledVector(d.axis,d.side*newLen/2);
   o.w=+newLen.toFixed(3);o.x=+nc.x.toFixed(3);o.z=+nc.z.toFixed(3);
   o.mesh.position.x=o.x;o.mesh.position.z=o.z;
@@ -2064,6 +2082,11 @@ window.addEventListener('pointermove',function(e){
     return;
   }
   if(spaceDown||measureMode||drawMode||areaMode||tc.axis){renderer.domElement.style.cursor='';return;}
+  if(stretchMode){
+    setMouseRay(e);var sh=(stretchHandles.userData.handles||[]);
+    if(sh.length&&ray.intersectObjects(sh,false).length){renderer.domElement.style.cursor='ew-resize';return;}
+    renderer.domElement.style.cursor='';return;
+  }
   renderer.domElement.style.cursor=pickObject(e)?'grab':'';
 });
 window.addEventListener('pointerup',function(e){
@@ -2934,7 +2957,11 @@ function setTool(mode){
   tc.visible=(mode==='translate'||mode==='rotate');
   tc.enabled=(mode!=='stretch')&&!(selected&&selected.locked);
   if(tc.visible){tc.setMode(mode==='rotate'?'rotate':'translate');if(selected)tc.attach(selected.mesh);}else tc.detach();
-  if(stretchMode){if(selected&&selected.shape==='wall')buildStretchHandles(selected);else clearStretchHandles();}
+  var stretchTip='';
+  if(stretchMode){
+    if(selected&&selected.shape==='wall'){buildStretchHandles(selected);if(selected.locked)stretchTip='这面墙已锁定：先在右侧属性面板点「解锁」再拉伸';}
+    else{clearStretchHandles();if(!selected)stretchTip='端点拉伸：请先点选一面墙，再拖两端蓝色圆点';else if(!selected.group)stretchTip='拉伸只对墙体有效：当前选中的不是墙，请点选一面墙';}
+  }
   else clearStretchHandles();
   orbit.enabled=true;
   if(measureMode){clearMeasure();tip('测距：依次点击地面或构件表面取点，自动量出三维距离；Esc / Enter 退出',3200);}
@@ -2944,7 +2971,7 @@ function setTool(mode){
     clearAreaDraft();
     tip('面积：依次点击地面/构件表面围出区域，双击 / Enter / 右键闭合；Esc 退出（已量面积保留）',4200);
   } else clearAreaPreview();
-  if(stretchMode)tip('端点拉伸：点选一面墙，拖动两端的蓝色圆点即可改长度',3500);
+  if(stretchMode)tip(stretchTip||'端点拉伸：点选一面墙，拖动两端的蓝色圆点即可改长度',stretchTip?4200:3500);
 }
 $('#btnMove').onclick=function(){setTool('translate');};
 $('#btnRotate').onclick=function(){setTool('rotate');};
@@ -3767,7 +3794,7 @@ document.addEventListener('keyup',function(e){
 function resize(){var w=vp.clientWidth,h=vp.clientHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);drawDim(selected);}
 window.addEventListener('resize',resize);
 renderer.domElement.addEventListener('pointerdown',function(){camAnim=null;},{passive:true});
-renderer.domElement.addEventListener('wheel',function(){camAnim=null;},{passive:true});
+renderer.domElement.addEventListener('wheel',function(){camAnim=null;if(stretchMode&&selected&&selected.shape==='wall'&&!selected.locked)setTimeout(function(){buildStretchHandles(selected);},0);},{passive:true});
 var _sig='';
 function loop(){requestAnimationFrame(loop);
   if(camAnim){
@@ -3785,6 +3812,12 @@ function loop(){requestAnimationFrame(loop);
 renderLib();renderObjList();renderProp();updateStats();renderSceneTree();renderList();
 camera.position.set(22,20,26);orbit.target.set(0,0,0);orbit.update();resize();loop();
 try{var s=localStorage.getItem('layout_autosave_v4');if(s)loadData(JSON.parse(s));}catch(e){}
+window.__stretchInfo=function(){
+  var rect=renderer.domElement.getBoundingClientRect();
+  var hs=(stretchHandles.userData.handles||[]).map(function(h){var v=h.getWorldPosition(new THREE.Vector3()).project(camera);return{x:+(((v.x+1)/2)*rect.width+rect.left).toFixed(1),y:+(((-v.y+1)/2)*rect.height+rect.top).toFixed(1)};});
+  var cd=camera.getWorldDirection(new THREE.Vector3());
+  return {mode:stretchMode,handles:hs.length,hpos:hs,cam:camera.position.toArray().map(function(v){return +v.toFixed(2);}),dir:cd.toArray().map(function(v){return +v.toFixed(3);}),selected:selected?{name:selected.name,shape:selected.shape,w:selected.w,x:selected.x,z:selected.z,ry:selected.ry,locked:!!selected.locked}:null,dragging:!!stretchDrag,tcVisible:tc.visible,tcAxis:tc.axis||null};
+};
 window.__layoutInfo=function(){return objects.map(function(o){var b=null;try{b=objectBox(o);}catch(e){}var s=b?b.getSize(new THREE.Vector3()):null;return {name:o.name,shape:o.shape,g:o.g,x:+o.x.toFixed(3),z:+o.z.toFixed(3),w:o.w,d:o.d,h:o.h,unit:o.modelUnit||null,scale:o.modelScale||null,bw:s?+s.x.toFixed(2):0,bd:s?+s.z.toFixed(2):0,bh:s?+s.y.toFixed(2):0,y:+((o.mesh&&o.mesh.position.y)||0).toFixed(2)};});};
 })();
 </script>
