@@ -570,7 +570,7 @@ header .ico{ font-size:13px; }
 <script>
 (function(){
 'use strict';
-window.__appVersion='v55';
+window.__appVersion='v56';
 var $=function(s){return document.querySelector(s)};
 var vp=$('#viewport');
 function toast(t,ms){var e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast._t);toast._t=setTimeout(function(){e.style.display='none';},ms||2200);}
@@ -1991,6 +1991,38 @@ function drawDim(o){
 
 /* ============ 直接拖动物件 / 框选 / 点击选中 / 右键建组 ============ */
 var ray=new THREE.Raycaster(),mouse=new THREE.Vector2(),selStart=null,rightStart=null;
+/* v56 诊断浮层：点击时右上角显示真实命中链，定位“点右墙选左墙”。确认后 v57 关闭。 */
+var diagBox=document.createElement('div');
+diagBox.style.cssText='position:fixed;right:10px;top:10px;z-index:99999;max-width:380px;padding:8px 10px;background:rgba(8,18,28,.92);color:#dff;font:11px/1.5 monospace;white-space:pre-wrap;pointer-events:none;border:1px solid #4af;border-radius:6px;display:none;';
+if(document.body)document.body.appendChild(diagBox);
+window.__diagOn=true;window.__diagArmed=false;window.__diagHits=[];
+function showPickDiag(e,o){
+  if(!window.__diagOn||!diagBox)return;
+  var L=[];
+  L.push('点击('+Math.round(e.clientX)+','+Math.round(e.clientY)+')');
+  L.push('picked: '+(o?(o.name+' #'+o.id+' @('+o.x+','+o.z+') '+o.shape):'无'));
+  L.push('hits('+(window.__diagHits||[]).length+'):');
+  (window.__diagHits||[]).forEach(function(s){L.push(' '+s);});
+  var r=renderer.domElement.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top,c=new THREE.Vector3(),near=[];
+  objects.forEach(function(ob){
+    if(!ob.mesh||ob.visible===false)return;
+    var bb;try{bb=objectBox(ob);}catch(err){return;}
+    if(!bb||bb.isEmpty())return;
+    var mnx=1e9,mxx=-1e9,mny=1e9,mxy=-1e9,ok=false;
+    for(var k=0;k<8;k++){
+      c.set(k&1?bb.max.x:bb.min.x,k&2?bb.max.y:bb.min.y,k&4?bb.max.z:bb.min.z).project(camera);
+      if(c.z>=1)continue;
+      var sx=(c.x+1)/2*r.width,sy=(-c.y+1)/2*r.height;
+      if(sx<mnx)mnx=sx;if(sx>mxx)mxx=sx;if(sy<mny)mny=sy;if(sy>mxy)mxy=sy;ok=true;
+    }
+    if(!ok)return;
+    var dx=Math.max(mnx-px,0,px-mxx),dy=Math.max(mny-py,0,py-mxy),d=Math.hypot(dx,dy);
+    if(d<24)near.push(ob.name+'#'+ob.id+' d='+d.toFixed(1)+' box='+Math.round(mxx-mnx)+'x'+Math.round(mxy-mny));
+  });
+  L.push('投影框邻近('+near.length+'):');near.slice(0,8).forEach(function(s){L.push(' '+s);});
+  L.push('objects='+objects.length);
+  diagBox.textContent=L.join('\n');diagBox.style.display='block';
+}
 /* v54：Line 默认阈值 1 米太大——白色描边线在 1 米外就被射线命中，点别的墙时先撞到左边房屋的描边，导致“点右墙选中左墙”。收紧到 4cm。 */
 if(ray.params&&ray.params.Line)ray.params.Line.threshold=0.04;
 if(ray.params&&ray.params.Points)ray.params.Points.threshold=0.04;
@@ -2002,6 +2034,15 @@ function pickObject(e){
   setMouseRay(e);
   var cand=objects.filter(function(o){return o.visible!==false&&o.mesh;});
   var hits=ray.intersectObjects(cand.map(function(o){return o.mesh;}),true);
+  // v56 诊断：仅在 pointerdown 那次记录命中链（pointermove 的悬停拾取不记录）
+  if(window.__diagArmed){
+    window.__diagHits=hits.map(function(h){
+      var nd=h.object;while(nd&&nd.userData.id===undefined)nd=nd.parent;
+      var ob=nd?objects.filter(function(x){return x.id===nd.userData.id;})[0]:null;
+      var aux=h.object.isLine||h.object.isLineSegments||h.object.isPoints||h.object.isSprite||!!h.object.userData.isGlass;
+      return (ob?ob.name+'#'+ob.id:'?')+' d='+h.distance.toFixed(2)+(aux?' [aux]':' [solid]');
+    });
+  }
   // v54：把命中分成「实体 Mesh」与「辅助（描边 Line / 标签 Sprite / 玻璃）」两类。
   // 旧逻辑取第一个有 id 的命中——若射线先掠过左边房屋的白色描边线（Line.threshold 曾达 1m），
   // 就会把左墙当成点击目标，出现“点右墙却选中左边”。现在实体优先，辅助只在无实体命中时兜底。
@@ -2170,7 +2211,10 @@ renderer.domElement.addEventListener('pointerdown',function(e){
   if(e.button!==0)return;
   if(measureMode||drawMode||areaMode||spaceDown||tc.axis||tc.dragging)return;
   if(stretchMode){setMouseRay(e);var hs=ray.intersectObjects((stretchHandles.userData.handles||[]),false);if(hs.length){startStretch(e,hs[0].object);return;}}
+  window.__diagArmed=true;
   var o=pickObject(e);
+  window.__diagArmed=false;
+  showPickDiag(e,o);
   if(o){
     var additive=e.shiftKey||e.ctrlKey||e.metaKey;
     if(additive){
