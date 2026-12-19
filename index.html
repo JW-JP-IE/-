@@ -299,7 +299,7 @@ header .ico{ font-size:13px; }
 <div id="app">
   <header>
     <div class="brand"><span class="mark"><i></i><i></i><i></i><i></i></span><span class="btxt">FACTORY LAYOUT<span class="sub">3D PLANNING STUDIO</span></span></div>
-    <div class="projchip"><span class="savedot"></span>项目：三维模拟布局图 <b id="verTag" style="color:#2f7fb8;font-weight:700;margin-left:4px">v42</b></div>
+    <div class="projchip"><span class="savedot"></span>项目：三维模拟布局图 <b id="verTag" style="color:#2f7fb8;font-weight:700;margin-left:4px">v43</b></div>
     <div class="grow"></div>
     <button class="topbtn" id="btnImportModel">⬆ 导入模型</button>
     <button class="topbtn" id="btnImportDxf">⬒ 导入CAD</button>
@@ -518,7 +518,7 @@ header .ico{ font-size:13px; }
 <script>
 (function(){
 'use strict';
-window.__appVersion='v42';
+window.__appVersion='v43';
 var $=function(s){return document.querySelector(s)};
 var vp=$('#viewport');
 function toast(t,ms){var e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast._t);toast._t=setTimeout(function(){e.style.display='none';},ms||2200);}
@@ -3397,75 +3397,102 @@ function importDxf(text){
   })();
   if(!poly.length&&!textList.length)throw new Error('没有可绘制的线条');
 
-  /* ---- 3) 连通聚类：同一 DWG 常含多张分散的平面图，只保留图形最多的那一张 ---- */
+  /* ---- 3) 主图识别（v43）：同一 DWG 里可能并排放着好几张图，只保留内容最多的那一张 ----
+     做法：
+       a. 沿所有折线加密采样（步长 = 网格/2），这样只有两个端点的长墙线也能连成一体；
+       b. 把采样点投到网格（格子边长 = 图面跨度/80），相邻 8 格算连通，得到若干簇；
+       c. 每个簇取“格子包围盒 + 2 格余量”当候选图纸范围；选“盒子里装着最多采样点”的那一簇
+          —— 不选点最多的簇，是因为独立摆放的家具/洁具常常不连墙，点最多的簇可能只是个小房间里的洁具；
+       d. 如果这个盒子已经盖住全图 ≥98.5% 的采样点，说明本来就是一张图，整份保留；
+          否则只保留完整落在盒子内的折线；
+       e. 兜底护栏：保留结果的跨度如果不到原图跨度的 30%，判定为“切错了”，整份保留。 */
   var rawPts=[]; poly.forEach(function(pl){pl.forEach(function(p){rawPts.push(p);});});
-  function qp(a,p){ var i=Math.floor((a.length-1)*p); return a[Math.max(0,Math.min(a.length-1,i))]; }
   var xs0=rawPts.map(function(p){return p.x;}).sort(function(a,b){return a-b;});
   var ys0=rawPts.map(function(p){return p.y;}).sort(function(a,b){return a-b;});
-  var span0=Math.max(qp(xs0,0.98)-qp(xs0,0.02), qp(ys0,0.98)-qp(ys0,0.02))||1;
+  function qv(a,p){ var i=Math.floor((a.length-1)*p); return a[Math.max(0,Math.min(a.length-1,i))]; }
+  var span0=Math.max(qv(xs0,0.98)-qv(xs0,0.02), qv(ys0,0.98)-qv(ys0,0.02))||1;
   var g=Math.max(span0/80,1e-6);
-  function gridClusters(pts,gg){
-    var cells={};
-    pts.forEach(function(p){var k=Math.round(p.x/gg)+','+Math.round(p.y/gg);cells[k]=(cells[k]||0)+1;});
-    var ks=Object.keys(cells), vs={}, out=[];
-    for(var i=0;i<ks.length;i++){
-      var st=ks[i]; if(vs[st])continue;
-      var stk=[st], comp=[], tot=0; vs[st]=1;
-      while(stk.length){
-        var ck=stk.pop(); comp.push(ck); tot+=cells[ck];
-        var cc=ck.split(',').map(Number);
-        for(var ax=-1;ax<=1;ax++)for(var ay=-1;ay<=1;ay++){
-          var nk=(cc[0]+ax)+','+(cc[1]+ay);
-          if(cells[nk]&&!vs[nk]){vs[nk]=1;stk.push(nk);}
-        }
-      }
-      out.push({tot:tot,keys:comp});
+  var dense=[];
+  poly.forEach(function(pl){
+    if(!pl.length)return;
+    if(pl.length===1){dense.push(pl[0]);return;}
+    for(var di=1;di<pl.length;di++){
+      var da=pl[di-1],db=pl[di],ddx=db.x-da.x,ddy=db.y-da.y,dL=Math.sqrt(ddx*ddx+ddy*ddy);
+      var dst=Math.max(1,Math.ceil(dL/(g*0.5)));
+      for(var dk=0;dk<dst;dk++)dense.push({x:da.x+ddx*dk/dst,y:da.y+ddy*dk/dst});
     }
-    out.sort(function(a,b){return b.tot-a.tot;});
-    return out;
-  }
-  function keysBox(ks,gg){
-    var gx0=Infinity,gx1=-Infinity,gy0=Infinity,gy1=-Infinity;
-    ks.forEach(function(k){var c=k.split(',').map(Number);if(c[0]<gx0)gx0=c[0];if(c[0]>gx1)gx1=c[0];if(c[1]<gy0)gy0=c[1];if(c[1]>gy1)gy1=c[1];});
-    return [(gx0-2)*gg,(gx1+2)*gg,(gy0-2)*gg,(gy1+2)*gg];
-  }
-  function boxFilter(box){ return poly.filter(function(pl){ return pl.every(function(p){ return p.x>=box[0]&&p.x<=box[1]&&p.y>=box[2]&&p.y<=box[3]; }); }); }
-  var usePoly=poly, dbg={g:+g.toFixed(2)};
-  var cl0=gridClusters(rawPts,g);
-  if(cl0.length>1){
-    // v42：先按稀疏顶点聚类（v41 逻辑）；只有“最大簇的包围盒盖不住大部分图形”时（说明长墙线只有两端点被切碎了），
-    //       才改用沿线加密采样再聚一次，并取所有大簇的并集包围盒保留。
-    var box0=keysBox(cl0[0].keys,g);
-    var f0=boxFilter(box0);
-    // 加密采样点（step = g/2）用于评估覆盖度
-    var dense=[];
-    poly.forEach(function(pl){
-      if(!pl.length)return;
-      if(pl.length===1){dense.push(pl[0]);return;}
-      for(var di=1;di<pl.length;di++){
-        var da=pl[di-1],db=pl[di],ddx=db.x-da.x,ddy=db.y-da.y,dL=Math.sqrt(ddx*ddx+ddy*ddy);
-        var dst=Math.max(1,Math.ceil(dL/(g*0.5)));
-        for(var dk=0;dk<dst;dk++)dense.push({x:da.x+ddx*dk/dst,y:da.y+ddy*dk/dst});
+    dense.push(pl[pl.length-1]);
+  });
+  var cells={};
+  dense.forEach(function(p){var k=Math.round(p.x/g)+','+Math.round(p.y/g);cells[k]=(cells[k]||0)+1;});
+  var cellKeys=Object.keys(cells), seenCell={}, clusters=[];
+  for(var ci0=0;ci0<cellKeys.length;ci0++){
+    var stK=cellKeys[ci0]; if(seenCell[stK])continue;
+    var stk=[stK], ctot=0, cx0=1e9,cx1=-1e9,cy0=1e9,cy1=-1e9; seenCell[stK]=1;
+    while(stk.length){
+      var ck=stk.pop(); ctot+=cells[ck];
+      var cp=ck.split(','), cxi=+cp[0], cyi=+cp[1];
+      if(cxi<cx0)cx0=cxi; if(cxi>cx1)cx1=cxi; if(cyi<cy0)cy0=cyi; if(cyi>cy1)cy1=cyi;
+      for(var ax=-1;ax<=1;ax++)for(var ay=-1;ay<=1;ay++){
+        var nk=(cxi+ax)+','+(cyi+ay);
+        if(cells[nk]&&!seenCell[nk]){seenCell[nk]=1;stk.push(nk);}
       }
-      dense.push(pl[pl.length-1]);
+    }
+    clusters.push({tot:ctot,x0:cx0,x1:cx1,y0:cy0,y1:cy1});
+  }
+  var usePoly=poly, dbg={v:43,g:+g.toFixed(2),clusters:clusters.length,dense:dense.length};clusters.sort(function(a,b){return b.tot-a.tot;});dbg.cl=clusters.slice(0,5).map(function(c){return {tot:c.tot,box:[Math.round((c.x0-2)*g),Math.round((c.x1+2)*g),Math.round((c.y0-2)*g),Math.round((c.y1+2)*g)]};});
+  if(clusters.length>1){
+    var cellArr=cellKeys.map(function(k){var c=k.split(',');return {x:+c[0],y:+c[1],n:cells[k]};});
+    var bestC=null,bestN=-1;
+    clusters.forEach(function(c){
+      var bx0=c.x0-2,bx1=c.x1+2,by0=c.y0-2,by1=c.y1+2,n=0;
+      for(var i=0;i<cellArr.length;i++){var cc=cellArr[i];if(cc.x>=bx0&&cc.x<=bx1&&cc.y>=by0&&cc.y<=by1)n+=cc.n;}
+      if(n>bestN){bestN=n;bestC=c;}
     });
-    var inN=0; dense.forEach(function(p){ if(p.x>=box0[0]&&p.x<=box0[1]&&p.y>=box0[2]&&p.y<=box0[3])inN++; });
-    var cov0=inN/Math.max(dense.length,1);
-    dbg.cov0=+cov0.toFixed(3);dbg.box0=box0.map(Math.round);dbg.f0=f0.length;
-    if(cov0>=0.3&&f0.length>=poly.length*0.2){ usePoly=f0; }
-    else{
-      /* v42 兜底：长墙线只有两个端点在稀疏网格里彼此不连通，主簇只剩一小块；改用加密采样点的
-         0.1%~99.9% 分位范围（+5% 余量）作为主体范围，保留框内全部折线 */
-      var dxx=dense.map(function(p){return p.x;}).sort(function(a,b){return a-b;});
-      var dyy=dense.map(function(p){return p.y;}).sort(function(a,b){return a-b;});
-      var qlx=qp(dxx,0.001),qhx=qp(dxx,0.999),qly=qp(dyy,0.001),qhy=qp(dyy,0.999);
-      var mg=Math.max((qhx-qlx)*0.05,(qhy-qly)*0.05,0.5);
-      var f1=boxFilter([qlx-mg,qhx+mg,qly-mg,qhy+mg]);
-      dbg.dense={box:[Math.round(qlx-mg),Math.round(qhx+mg),Math.round(qly-mg),Math.round(qhy+mg)],f1:f1.length};
-      if(f1.length>=poly.length*0.2)usePoly=f1;
-    }
-  }
-  dbg.kept=usePoly.length;
+    var cov=bestN/Math.max(dense.length,1);
+    dbg.cov=+cov.toFixed(3);
+    if(cov<0.985){
+      var loX=(bestC.x0-2)*g,hiX=(bestC.x1+2)*g,loY=(bestC.y0-2)*g,hiY=(bestC.y1+2)*g;
+      var f=poly.filter(function(pl){ return pl.every(function(p){ return p.x>=loX&&p.x<=hiX&&p.y>=loY&&p.y<=hiY; }); });
+      dbg.box=[Math.round(loX),Math.round(hiX),Math.round(loY),Math.round(hiY)];dbg.f=f.length;
+      if(f.length>=poly.length*0.25){
+        var kx0=1e18,kx1=-1e18,ky0=1e18,ky1=-1e18;
+        f.forEach(function(pl){pl.forEach(function(p){if(p.x<kx0)kx0=p.x;if(p.x>kx1)kx1=p.x;if(p.y<ky0)ky0=p.y;if(p.y>ky1)ky1=p.y;});});
+        var fx=Math.max(qv(xs0,0.98)-qv(xs0,0.02),1e-6), fy=Math.max(qv(ys0,0.98)-qv(ys0,0.02),1e-6);
+        // e) 护栏：两个方向都只剩不到原图 20% → 说明切出来的只是图里的一小块（切错了），整份保留
+        if((kx1-kx0)<fx*0.2 && (ky1-ky0)<fy*0.2){ dbg.how='guard-keep-all'; f=null; }
+        /* f) 去图框：图纸两侧各有一道闭合矩形图框（同心双线），会把底图范围撑大（如 17.0×14.0 而不是户型 11.8×10.4）。
+             只剔除「≥2 个同心、轴对齐、闭合、4~5 个顶点的矩形，且都覆盖候选范围的 80% 以上」——单道外墙矩形不会被动。 */
+        if(f){
+          function rectOf(pl){
+            if(pl.length<4||pl.length>5)return null;
+            var rx0=Infinity,rx1=-Infinity,ry0=Infinity,ry1=-Infinity;
+            pl.forEach(function(p){if(p.x<rx0)rx0=p.x;if(p.x>rx1)rx1=p.x;if(p.y<ry0)ry0=p.y;if(p.y>ry1)ry1=p.y;});
+            var rw=rx1-rx0,rh=ry1-ry0; if(rw<=0||rh<=0)return null;
+            var eps=Math.max(rw,rh)*1e-4+1e-6;
+            for(var i=0;i<pl.length;i++){
+              var p=pl[i], onX=(Math.abs(p.x-rx0)<=eps||Math.abs(p.x-rx1)<=eps), onY=(Math.abs(p.y-ry0)<=eps||Math.abs(p.y-ry1)<=eps);
+              if(!onX||!onY)return null;
+            }
+            var first=pl[0],last=pl[pl.length-1];
+            if(pl.length===4 && Math.abs(first.x-last.x)>eps*10)return null;   // 4 点必须闭合
+            return {x0:rx0,x1:rx1,y0:ry0,y1:ry1,area:rw*rh};
+          }
+          var frames=[],fb={x0:Infinity,x1:-Infinity,y0:Infinity,y1:-Infinity};
+          f.forEach(function(pl){ pl.forEach(function(p){if(p.x<fb.x0)fb.x0=p.x;if(p.x>fb.x1)fb.x1=p.x;if(p.y<fb.y0)fb.y0=p.y;if(p.y>fb.y1)fb.y1=p.y;}); });
+          var fw=fb.x1-fb.x0, fh=fb.y1-fb.y0;
+          f.forEach(function(pl){ var r=rectOf(pl); if(r && (r.x1-r.x0)>=fw*0.8 && (r.y1-r.y0)>=fh*0.8) frames.push(r); });
+          if(frames.length>=2){
+            var fset={}; frames.forEach(function(r){ fset[r.x0+','+r.x1+','+r.y0+','+r.y1]=1; });
+            var f2=f.filter(function(pl){ var r=rectOf(pl); return !(r && fset[r.x0+','+r.x1+','+r.y0+','+r.y1]); });
+            if(f2.length>=f.length*0.5){ f=f2; dbg.frames=frames.length; }
+          }
+        }
+        if(f){ usePoly=f; dbg.how='sheet'; }
+      } else dbg.how='too-few-keep-all';
+    } else dbg.how='single';
+  } else dbg.how='single';
+  dbg.kept=usePoly.length; dbg.total=poly.length;
   window.__cadDbg=dbg;
 
   /* ---- 4) 归零 + 按图纸单位 1:1 换算成米（v39：不再强行缩到 40m 宽，导入后尺寸与 CAD 标注一致） ---- */
