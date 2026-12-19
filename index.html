@@ -299,7 +299,7 @@ header .ico{ font-size:13px; }
 <div id="app">
   <header>
     <div class="brand"><span class="mark"><i></i><i></i><i></i><i></i></span><span class="btxt">FACTORY LAYOUT<span class="sub">3D PLANNING STUDIO</span></span></div>
-    <div class="projchip"><span class="savedot"></span>项目：三维模拟布局图 <b id="verTag" style="color:#2f7fb8;font-weight:700;margin-left:4px">v45</b></div>
+    <div class="projchip"><span class="savedot"></span>项目：三维模拟布局图 <b id="verTag" style="color:#2f7fb8;font-weight:700;margin-left:4px">v46</b></div>
     <div class="grow"></div>
     <button class="topbtn" id="btnImportModel">⬆ 导入模型</button>
     <button class="topbtn" id="btnImportDxf">⬒ 导入CAD</button>
@@ -520,7 +520,7 @@ header .ico{ font-size:13px; }
 <script>
 (function(){
 'use strict';
-window.__appVersion='v45';
+window.__appVersion='v46';
 var $=function(s){return document.querySelector(s)};
 var vp=$('#viewport');
 function toast(t,ms){var e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast._t);toast._t=setTimeout(function(){e.style.display='none';},ms||2200);}
@@ -1371,7 +1371,7 @@ function addObject(cfg){
   scene.add(mesh);
   var o={id:cfg.id,name:cfg.name,type:cfg.type||'shape',shape:shape,g:cfg.g||'work',w:w,d:d,h:h,color:cfg.color||'#6f8fb0',x:mesh.position.x,z:mesh.position.z,ry:cfg.ry||0,mesh:mesh};
   if(cfg.mount){o.mount=cfg.mount;}
-  if(cfg.modelData){o.modelData=cfg.modelData;o.modelFmt=cfg.modelFmt;}
+  if(cfg.modelData){o.modelData=cfg.modelData;o.modelFmt=cfg.modelFmt;if(cfg.modelScale>0)o.modelScale=cfg.modelScale;if(cfg.modelUnit)o.modelUnit=cfg.modelUnit;}
   if(cfg.childCfg){o.group=true;o.childCfg=cfg.childCfg;}
   objects.push(o);applyLabelVisibility();renderObjList();updateStats();pushHistory();return o;
 }
@@ -2251,7 +2251,7 @@ function duplicateObject(o,x,z,collect){
       if(o.opacity!==undefined&&o.opacity<1){no.opacity=o.opacity;no.mesh.traverse(function(n){if(n.isMesh&&n.material&&!n.userData.isGlass){n.material.transparent=true;n.material.opacity=o.opacity;}});}
       if(o.meta)no.meta=JSON.parse(JSON.stringify(o.meta));
       if(collect)collect.push(no);
-    });
+    },modelOpt(o));
     return null;
   }
   var no=addObject({id:uid++,name:o.name,type:o.type,shape:o.shape,g:o.g,w:o.w,d:o.d,h:o.h,color:o.color,x:x,z:z,ry:o.ry});
@@ -2489,7 +2489,14 @@ function libCard(it,isCustom){
   el.onclick=function(){
     var n=objects.length;
     var px=Math.round(((n%6-3)*2.2)/snapStep)*snapStep,pz=Math.round((Math.floor(n/6)*2.2-2)/snapStep)*snapStep;
-    if(it.type==='model'&&it.modelData){importModelFromData(it.modelData,it.modelFmt,it.name,px,pz,0,function(o){selectOne(o);if($('#side').classList.contains('hidden'))toggleSide(true);});return;}
+    if(it.type==='model'&&it.modelData){
+      var lopt=(it.modelScale>0)?{scale:it.modelScale,unit:it.modelUnit||'custom'}:{unit:it.modelUnit||'auto'};
+      importModelFromData(it.modelData,it.modelFmt,it.name,px,pz,0,function(o){
+        // 旧版库条目（曾被归一化到 2 m）：按真实尺寸重新落位并回写库卡片尺寸
+        if(!(it.modelScale>0)){it.w=+o.w.toFixed(2);it.d=+o.d.toFixed(2);it.h=+o.h.toFixed(2);it.modelScale=o.modelScale;it.modelUnit=o.modelUnit;saveCustom();renderLib();}
+        selectOne(o);if($('#side').classList.contains('hidden'))toggleSide(true);
+      },lopt);return;
+    }
     var o=addObject({id:uid++,name:it.name,type:'shape',shape:it.shape||'box',g:it.g||'work',w:it.w,d:it.d,h:it.h,color:it.icon,x:px,z:pz,y:it.y||0});
     if(isOpen(o)){if(autoSnapOpen(o,3.5))pushHistory();}
     if(o.shape==='wall')refreshWallHoles(o);
@@ -2526,7 +2533,7 @@ $('#saveLibCancel').onclick=function(){$('#saveLibModal').style.display='none';}
 $('#saveLibOk').onclick=function(){
   var o=selected,name=$('#saveLibName').value.trim();if(!o||!name){alert('请填写模型名称');return;}
   var entry={key:'c'+Date.now(),g:$('#saveLibGroup').value,name:name,shape:o.shape||'box',icon:o.color||'#6f8fb0',w:o.w,d:o.d,h:o.h};
-  if(o.modelData){entry.type='model';entry.modelData=o.modelData;entry.modelFmt=o.modelFmt;}
+  if(o.modelData){entry.type='model';entry.modelData=o.modelData;entry.modelFmt=o.modelFmt;if(o.modelScale>0)entry.modelScale=o.modelScale;if(o.modelUnit)entry.modelUnit=o.modelUnit;}
   custom.push(entry);saveCustom();renderLib();$('#saveLibModal').style.display='none';toast('已保存到模型库：'+name);
 };
 $('#cCancel').onclick=function(){$('#cmodal').style.display='none';};
@@ -2768,8 +2775,20 @@ function renderProp(){
   if(!o.meta)o.meta={};
   var meta=o.meta;
   var zoneOpts=LIB_GROUPS.map(function(gr){return '<option value="'+gr.g+'"'+(o.g===gr.g?' selected':'')+'>'+esc(gr.name)+'</option>';}).join('');
+  var mu=o.modelUnit||'auto';
+  var muName=(mu==='custom')?'自定义比例':(MODEL_UNIT_LABEL[mu]||'自动');
+  var muOpts='<option value="auto"'+(mu==='auto'?' selected':'')+'>自动识别</option>'+
+    '<option value="m"'+(mu==='m'?' selected':'')+'>米 (m)</option>'+
+    '<option value="cm"'+(mu==='cm'?' selected':'')+'>厘米 (cm)</option>'+
+    '<option value="mm"'+(mu==='mm'?' selected':'')+'>毫米 (mm)</option>'+
+    '<option value="in"'+(mu==='in'?' selected':'')+'>英寸 (in)</option>'+
+    (mu==='custom'?'<option value="custom" selected>自定义比例（当前）</option>':'');
   var szHtml=isModel
-    ?'<div style="font-size:11px;color:#8a96a2;line-height:1.7">导入模型尺寸自动测得：<b style="color:#4a5a6a">'+o.w.toFixed(2)+' × '+o.d.toFixed(2)+' × '+o.h.toFixed(2)+' m</b></div>'
+    ?'<div style="font-size:11px;color:#8a96a2;line-height:1.7">实际尺寸：<b style="color:#4a5a6a">'+o.w.toFixed(2)+' × '+o.d.toFixed(2)+' × '+o.h.toFixed(2)+' m</b> · 识别单位 <b style="color:#4a5a6a">'+muName+'</b></div>'+
+      '<div style="font-size:10.5px;color:#3f7fae;background:#eaf4fa;border:1px solid #cfe3ef;border-radius:6px;padding:6px 7px;margin:6px 0 8px;line-height:1.6">按真实尺寸导入，不再统一缩到 2 m：GLB/glTF 按规范米制直读；OBJ/STL 无单位，按数值自动猜（≥250→mm、≥8→cm、其余→m），不对可在下面改。</div>'+
+      '<div class="grid2"><div><span class="fldlab">模型单位</span><select id="pModelUnit">'+muOpts+'</select></div>'+
+      '<div><span class="fldlab">最大边尺寸 m</span><input type="number" id="pModelMax" step="0.1" min="0.01" value="'+Math.max(o.w,o.d,o.h).toFixed(2)+'"></div></div>'+
+      '<div class="btnrow" style="padding:0;display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px"><button id="pModelFit">按最大边等比缩放</button><button id="pModelTrue">恢复真实尺寸</button></div>'
     :isGroup
     ?'<div style="font-size:11px;color:#8a96a2;margin-bottom:8px">组合对象 · '+o.childCfg.length+' 个子件（点击组内任一构件即整体选中，可整体移动/旋转）</div>'+
       '<div class="btnrow" style="padding:0;display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px">'+
@@ -2860,6 +2879,16 @@ function renderProp(){
   $('#mNote').onchange=function(){o.meta.note=this.value;pushHistory();};
   $('#pName').oninput=function(){o.name=this.value||'未命名';var lb=o.mesh.userData.label;if(lb)o.mesh.remove(lb);var nl=makeLabel(o.name,o.color);nl.position.set(0,o.h+0.28,0);o.mesh.add(nl);o.mesh.userData.label=nl;applyLabelVisibility();renderObjList();$('.objhero .meta h2')&&($('.objhero .meta h2').textContent=o.name);$('#propTitle').textContent=o.name;pushHistorySoon();};
   if(!isModel&&!isGroup)['W','D','H'].forEach(function(k){$('#p'+k).onchange=function(){var v=parseFloat(this.value);if(v>0){o[{W:'w',D:'d',H:'h'}[k]]=v;rebuildMesh(o);if(o.shape==='wall')refreshWallHoles(o);pushHistory();}};});
+  if(isModel){
+    var pmu=$('#pModelUnit');if(pmu)pmu.onchange=function(){var v=this.value;if(v==='custom')return;if(v==='auto'){o.modelUnit='auto';o.modelScale=null;}else{o.modelScale=MODEL_UNIT_SCALE[v]||1;o.modelUnit=v;}rebuildModel(o);};
+    var pfit=$('#pModelFit');if(pfit)pfit.onclick=function(){
+      var L=parseFloat(($('#pModelMax')||{}).value)||0,cur=Math.max(o.w,o.d,o.h);
+      if(!(L>0)){toast('请填最大边尺寸（米）');return;}
+      if(!(cur>0))return;
+      o.modelScale=+((o.modelScale>0?o.modelScale:1)*(L/cur)).toFixed(6);o.modelUnit='custom';rebuildModel(o);
+    };
+    var ptr=$('#pModelTrue');if(ptr)ptr.onclick=function(){o.modelUnit='auto';o.modelScale=null;rebuildModel(o);};
+  }
   $('#pX').onchange=function(){o.x=parseFloat(this.value)||0;o.mesh.position.x=o.x;if(isOpen(o))onWindowMoved(o);else if(o.shape==='wall')onWallMoved(o);drawDim(o);pushHistory();};
   $('#pY').onchange=function(){var v=parseFloat(this.value)||0;o.mesh.position.y=v;if(o.shape==='window'&&o.mount){o.mount.sill=+v.toFixed(2);var w=objects.filter(function(x){return x.id===o.mount.wallId;})[0];if(w)refreshWallHoles(w);}drawDim(o);pushHistory();};
   $('#pZ').onchange=function(){o.z=parseFloat(this.value)||0;o.mesh.position.z=o.z;if(isOpen(o))onWindowMoved(o);else if(o.shape==='wall')onWallMoved(o);drawDim(o);pushHistory();};
@@ -3119,31 +3148,60 @@ function clearDraw(){while(drawGroup.children.length){var c=drawGroup.children[0
 /* ============ 导入模型 ============ */
 function dataUrlToArrayBuffer(du){var b=atob(du.split(',')[1]);var arr=new Uint8Array(b.length);for(var i=0;i<b.length;i++)arr[i]=b.charCodeAt(i);return arr.buffer;}
 function dataUrlToText(du){var b=atob(du.split(',')[1]);var arr=new Uint8Array(b.length);for(var i=0;i<b.length;i++)arr[i]=b.charCodeAt(i);return new TextDecoder().decode(arr);}
-function normalizeModel(root,target){
-  var box=new THREE.Box3().setFromObject(root),size=box.getSize(new THREE.Vector3()),maxDim=Math.max(size.x,size.y,size.z)||1,s=target/maxDim;
-  root.scale.setScalar(s);box=new THREE.Box3().setFromObject(root);var c=box.getCenter(new THREE.Vector3()),mn=box.min;
-  var inner=new THREE.Group();inner.add(root);root.position.set(-c.x,-mn.y,-c.z);var wrap=new THREE.Group();wrap.add(inner);
-  return{root:wrap,w:size.x*s,d:size.z*s,h:size.y*s};
+// v46：真实尺寸导入（不再把任何模型强行归一化到 2 m）
+var MODEL_UNIT_SCALE={m:1,cm:0.01,mm:0.001,in:0.0254};
+var MODEL_UNIT_LABEL={auto:'自动',m:'米 m',cm:'厘米 cm',mm:'毫米 mm',in:'英寸 in',custom:'自定义比例'};
+// OBJ/STL 坐标无单位：按常见导出习惯给初值（最大边 ≥250 视为 mm、≥8 视为 cm、其余视为 m），可在属性面板手动改
+function autoModelUnit(rawMax){
+  if(!(rawMax>0))return{unit:'m',scale:1};
+  if(rawMax>=250)return{unit:'mm',scale:0.001};
+  if(rawMax>=8)return{unit:'cm',scale:0.01};
+  return{unit:'m',scale:1};
 }
-function placeModel(root,w,d,h,name,fmt,du,x,z,ry,cb){var o=addObject({id:uid++,name:name,type:'model',shape:'box',w:w,d:d,h:h,color:'#9a8fa3',x:x||0,z:z||0,ry:ry||0,root:root,modelData:du,modelFmt:fmt});selectOne(o);if(cb)cb(o);}
-function parseModelData(du,fmt,cb){
+// 换算方案：modelScale（绝对比例）优先；否则按 modelUnit（auto/m/cm/mm/in）
+function modelOpt(o){
+  if(!o)return{unit:'auto'};
+  if(o.modelUnit==='auto'||!(o.modelScale>0))return{unit:'auto'};
+  if(o.modelUnit==='custom'||!MODEL_UNIT_SCALE[o.modelUnit])return{scale:o.modelScale,unit:'custom'};
+  return{scale:MODEL_UNIT_SCALE[o.modelUnit],unit:o.modelUnit};
+}
+function prepareModel(root,fmt,opt){
+  opt=opt||{};
+  var box=new THREE.Box3().setFromObject(root),size=box.getSize(new THREE.Vector3());
+  var rawMax=Math.max(size.x,size.y,size.z)||1;
+  var unit=opt.unit||'auto',s,resolved;
+  if(opt.scale>0){s=opt.scale;resolved=opt.unit||'custom';}
+  else if(unit!=='auto'&&MODEL_UNIT_SCALE[unit]){s=MODEL_UNIT_SCALE[unit];resolved=unit;}
+  else if((fmt==='glb'||fmt==='gltf')&&rawMax<=500&&rawMax>=0.02){s=1;resolved='m';} // glTF 规范单位即米，直接采用真实尺寸
+  else{var a=autoModelUnit(rawMax);s=a.scale;resolved=a.unit;}
+  root.scale.setScalar(s);
+  box=new THREE.Box3().setFromObject(root);
+  var c=box.getCenter(new THREE.Vector3()),mn=box.min,sz=box.getSize(new THREE.Vector3());
+  var inner=new THREE.Group();inner.add(root);root.position.set(-c.x,-mn.y,-c.z);var wrap=new THREE.Group();wrap.add(inner);
+  return{root:wrap,w:sz.x,d:sz.z,h:sz.y,scale:s,rawMax:rawMax,unit:resolved};
+}
+function placeModel(root,w,d,h,name,fmt,du,x,z,ry,cb,ms){
+  var o=addObject({id:uid++,name:name,type:'model',shape:'box',w:w,d:d,h:h,color:'#9a8fa3',x:x||0,z:z||0,ry:ry||0,root:root,modelData:du,modelFmt:fmt,modelScale:ms&&ms.scale,modelUnit:ms&&ms.unit});
+  selectOne(o);if(cb)cb(o);
+}
+function parseModelData(du,fmt,cb,opt){
   try{
     if(fmt==='obj'){
-      var root=new THREE.OBJLoader().parse(dataUrlToText(du));var n=normalizeModel(root,2);cb(n);
+      var root=new THREE.OBJLoader().parse(dataUrlToText(du));var n=prepareModel(root,'obj',opt);cb(n);
     }else if(fmt==='stl'){
       var geo=new THREE.STLLoader().parse(dataUrlToArrayBuffer(du));
       var mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:'#9a8fa3',roughness:0.7,metalness:0.05,side:THREE.DoubleSide}));
-      var g=new THREE.Group();g.add(mesh);var n2=normalizeModel(g,2);cb(n2);
+      var g=new THREE.Group();g.add(mesh);var n2=prepareModel(g,'stl',opt);cb(n2);
     }else if(fmt==='glb'||fmt==='gltf'){
       var loader=new THREE.GLTFLoader(),data=(fmt==='gltf')?dataUrlToText(du):dataUrlToArrayBuffer(du);
-      loader.parse(data,'',function(gltf){try{var n=normalizeModel(gltf.scene,2);cb(n);}catch(e){toast('模型归一化失败：'+e.message);}},function(err){toast('GLTF 解析失败：'+(err&&err.message||'文件损坏或含不支持的扩展'));});
+      loader.parse(data,'',function(gltf){try{var n=prepareModel(gltf.scene,fmt,opt);cb(n);}catch(e){toast('模型尺寸换算失败：'+e.message);}},function(err){toast('GLTF 解析失败：'+(err&&err.message||'文件损坏或含不支持的扩展'));});
     }else{
       toast('暂不支持「.'+fmt+'」格式，请用建模软件另存为 STL / OBJ / glb');
     }
   }catch(e){toast((fmt||'模型')+' 解析失败：'+e.message);}
 }
-function importModelFromData(du,fmt,name,x,z,ry,cb){
-  parseModelData(du,fmt,function(n){placeModel(n.root,n.w,n.d,n.h,name,fmt,du,x,z,ry,cb);});
+function importModelFromData(du,fmt,name,x,z,ry,cb,opt){
+  parseModelData(du,fmt,function(n){placeModel(n.root,n.w,n.d,n.h,name,fmt,du,x,z,ry,cb,{scale:n.scale,unit:n.unit});},opt);
 }
 function convertCadHint(fmt){
   // STEP/IGES/DWG 等需专业内核，浏览器无法直接解析，给出可操作建议
@@ -3162,7 +3220,7 @@ function importModelFile(f){
   if(hint){toast(hint,5000);return;}
   if(['glb','gltf','obj','stl'].indexOf(fmt)<0){toast('无法识别「.'+fmt+'」：模型支持 STL / OBJ / glb / gltf',4500);return;}
   var name=f.name.replace(/\.[^.]+$/,''),rd=new FileReader();
-  rd.onload=function(){tip('正在解析模型…',5000);importModelFromData(rd.result,fmt,name,0,0,0,function(){toast('模型已导入：'+name);});};
+  rd.onload=function(){tip('正在解析模型…',5000);importModelFromData(rd.result,fmt,name,0,0,0,function(o){toast('模型已导入：'+name+'（'+o.w.toFixed(2)+'×'+o.d.toFixed(2)+'×'+o.h.toFixed(2)+' m，单位 '+(MODEL_UNIT_LABEL[o.modelUnit]||o.modelUnit)+'）',4200);});};
   rd.readAsDataURL(f);
 }
 $('#modelIn').onchange=function(){importModelFile(this.files[0]);};
@@ -3176,7 +3234,7 @@ function importModelToLibrary(f,group){
   rd.onload=function(){
     tip('正在解析模型…',5000);
     parseModelData(rd.result,fmt,function(n){
-      var entry={key:'c'+Date.now(),g:group||libImportGroup||'mymodels',name:name,type:'model',shape:'box',icon:'#9a8fa3',w:+n.w.toFixed(2),d:+n.d.toFixed(2),h:+n.h.toFixed(2),modelData:rd.result,modelFmt:fmt};
+      var entry={key:'c'+Date.now(),g:group||libImportGroup||'mymodels',name:name,type:'model',shape:'box',icon:'#9a8fa3',w:+n.w.toFixed(2),d:+n.d.toFixed(2),h:+n.h.toFixed(2),modelData:rd.result,modelFmt:fmt,modelScale:n.scale,modelUnit:n.unit};
       custom.push(entry);
       if(!saveCustom()){custom.pop();renderLib();return;}
       renderLib();toast('已导入模型库：'+name);
@@ -3186,7 +3244,18 @@ function importModelToLibrary(f,group){
   rd.readAsDataURL(f);
 }
 $('#libModelIn').onchange=function(){var f=this.files[0];if(f)importModelToLibrary(f,libImportGroup);};
-function rebuildModel(o){importModelFromData(o.modelData,o.modelFmt,o.name,o.x,o.z,o.ry,function(no){var i=objects.indexOf(o);if(i>=0)objects.splice(i,1);scene.remove(o.mesh);disposeMesh(o.mesh);tc.detach();renderObjList();selectOne(no);});}
+function rebuildModel(o){
+  importModelFromData(o.modelData,o.modelFmt,o.name,o.x,o.z,o.ry,function(no){
+    var i=objects.indexOf(o);if(i>=0)objects.splice(i,1);
+    scene.remove(o.mesh);disposeMesh(o.mesh);tc.detach();
+    no.id=o.id;if(o.g)no.g=o.g;if(o.meta)no.meta=o.meta;
+    if(o.opacity!==undefined){no.opacity=o.opacity;if(o.opacity<1)no.mesh.traverse(function(n){if(n.isMesh&&n.material&&!n.userData.isGlass){n.material.transparent=true;n.material.opacity=o.opacity;}});}
+    if(o.locked)no.locked=true;
+    if(o.visible===false){no.visible=false;no.mesh.visible=false;}
+    if(o.showName===false){no.showName=false;if(no.mesh.userData.label)no.mesh.userData.label.visible=false;}
+    renderObjList();updateStats();selectOne(no);pushHistory();
+  },modelOpt(o));
+}
 
 /* ============ 导入 CAD 底图 DXF（字段兼容新旧版） ============ */
 function clearDxf(){cadGroup.userData.bbox=null;cadGroup.userData.srcBox=null;cadGroup.userData.origScale=null;cadGroup.scale.set(1,1,1);while(cadGroup.children.length){var c=cadGroup.children[0];cadGroup.remove(c);if(c.geometry)c.geometry.dispose();if(c.material){if(c.material.map)c.material.map.dispose();c.material.dispose();}}(cadGroup.userData.tags||[]).forEach(function(t){t.remove();});cadGroup.userData.tags=[];var cb=$('#cadbar');if(cb)cb.style.display='none';}
@@ -3597,7 +3666,7 @@ function serialize(){return JSON.stringify({v:4,name:'三维模拟布局图',obj
   if(o.showName===false)c.showName=false;
   if(o.meta)c.meta=o.meta;
   if(o.mount)c.mount=o.mount;
-  if(o.modelData){c.modelData=o.modelData;c.modelFmt=o.modelFmt;}
+  if(o.modelData){c.modelData=o.modelData;c.modelFmt=o.modelFmt;if(o.modelScale>0)c.modelScale=o.modelScale;if(o.modelUnit)c.modelUnit=o.modelUnit;}
   if(o.group){c.group=true;c.childCfg=o.childCfg;}
   return c;
 })},null,1);}
@@ -3614,7 +3683,7 @@ function loadData(data){
   objects.slice().forEach(function(o){scene.remove(o.mesh);disposeMesh(o.mesh);});objects=[];clearSelection();clearMeasure();clearDraw();clearArea();
   (data.objects||[]).forEach(function(c){
     if(c.group&&c.childCfg){rebuildGroup(c);}
-    else if(c.type==='model'&&c.modelData){importModelFromData(c.modelData,c.modelFmt,c.name,c.x,c.z,c.ry);}
+    else if(c.type==='model'&&c.modelData){var mopt=(c.modelScale>0)?{scale:c.modelScale,unit:c.modelUnit||'custom'}:{unit:c.modelUnit||'auto'};importModelFromData(c.modelData,c.modelFmt,c.name,c.x,c.z,c.ry,null,mopt);}
     else{
       var no=addObject({id:c.id||uid++,name:c.name,type:c.type,shape:c.shape||'box',g:c.g,w:c.w,d:c.d,h:c.h,color:c.color,x:c.x,z:c.z,ry:c.ry,mount:c.mount});
       if(c.mount)no.mount=c.mount;
@@ -3716,7 +3785,7 @@ function loop(){requestAnimationFrame(loop);
 renderLib();renderObjList();renderProp();updateStats();renderSceneTree();renderList();
 camera.position.set(22,20,26);orbit.target.set(0,0,0);orbit.update();resize();loop();
 try{var s=localStorage.getItem('layout_autosave_v4');if(s)loadData(JSON.parse(s));}catch(e){}
-window.__layoutInfo=function(){return objects.map(function(o){var b=null;try{b=objectBox(o);}catch(e){}var s=b?b.getSize(new THREE.Vector3()):null;return {name:o.name,shape:o.shape,g:o.g,x:+o.x.toFixed(3),z:+o.z.toFixed(3),w:o.w,d:o.d,h:o.h,bw:s?+s.x.toFixed(2):0,bd:s?+s.z.toFixed(2):0,bh:s?+s.y.toFixed(2):0,y:+((o.mesh&&o.mesh.position.y)||0).toFixed(2)};});};
+window.__layoutInfo=function(){return objects.map(function(o){var b=null;try{b=objectBox(o);}catch(e){}var s=b?b.getSize(new THREE.Vector3()):null;return {name:o.name,shape:o.shape,g:o.g,x:+o.x.toFixed(3),z:+o.z.toFixed(3),w:o.w,d:o.d,h:o.h,unit:o.modelUnit||null,scale:o.modelScale||null,bw:s?+s.x.toFixed(2):0,bd:s?+s.z.toFixed(2):0,bh:s?+s.y.toFixed(2):0,y:+((o.mesh&&o.mesh.position.y)||0).toFixed(2)};});};
 })();
 </script>
 </body>
