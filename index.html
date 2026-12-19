@@ -335,7 +335,7 @@ header .ico{ font-size:13px; }
 <div id="app">
   <header>
     <div class="brand"><span class="mark"><i></i><i></i><i></i><i></i></span><span class="btxt">FACTORY LAYOUT<span class="sub">3D PLANNING STUDIO</span></span></div>
-    <div class="projchip" title="当前方案"><span class="savedot"></span>项目：<span id="projName" style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">三维模拟布局图</span> <b id="verTag" style="color:#2f7fb8;font-weight:700;margin-left:4px">v61</b></div>
+    <div class="projchip" title="当前方案"><span class="savedot"></span>项目：<span id="projName" style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">三维模拟布局图</span> <b id="verTag" style="color:#2f7fb8;font-weight:700;margin-left:4px">v62</b></div>
     <div class="grow"></div>
     <button class="topbtn" id="btnImportModel">⬆ 导入模型</button>
     <button class="topbtn" id="btnImportDxf">⬒ 导入CAD</button>
@@ -505,7 +505,7 @@ header .ico{ font-size:13px; }
       <div class="sep"></div>
       <button id="btnMove" class="on" title="移动工具">✥ 移动</button>
       <button id="btnRotate" title="旋转工具">⟳ 旋转</button>
-      <button id="btnStretch" title="端点拉伸：选中墙或门，拖两端蓝色圆点改长度/宽度">↔ 拉伸</button>
+      <button id="btnStretch" title="端点拉伸：选中墙、门或窗，拖两端蓝色圆点改长度/宽度">↔ 拉伸</button>
       <div class="sep"></div>
       <button id="btnMeasure" title="测距">📏 测距</button>
       <button id="btnDraw" title="画线">✎ 画线</button>
@@ -570,7 +570,7 @@ header .ico{ font-size:13px; }
 <script>
 (function(){
 'use strict';
-window.__appVersion='v61';
+window.__appVersion='v62';
 /* v59：verTag 徽标静态写死为 v54 从未同步 → 把版本号真正写到页面徽标上，避免误判缓存/部署。 */
 (function(){var vt=document.getElementById('verTag');if(vt)vt.textContent=window.__appVersion;})();
 var $=function(s){return document.querySelector(s)};
@@ -1830,12 +1830,12 @@ function updateSelHighlight(){
    任何选中/取消/切换/进出拉伸模式都调用它，提示与画面始终一致。 */
 function refreshStretchTip(){
   if(!stretchMode)return;
-  if(!selected||selection.length!==1){tip('端点拉伸：点选墙或门，再拖两端蓝色圆点改尺寸',2400);return;}
+  if(!selected||selection.length!==1){tip('端点拉伸：点选墙、门或窗，再拖两端蓝色圆点改尺寸',2400);return;}
   if(canStretch(selected)){
     if(selected.locked)tip('该对象已锁定：先在右侧属性面板点「解锁」再拉伸',3000);
-    else tip('已选中'+(selected.shape==='door'?'门':'墙')+'（'+selected.w.toFixed(2)+'m）：拖动两端蓝色圆点即可改'+(selected.shape==='door'?'宽度':'长度'),2200);
+    else tip('已选中'+stretchNoun(selected)+'（'+selected.w.toFixed(2)+'m）：拖动两端蓝色圆点即可改'+stretchDim(selected),2200);
   }else{
-    tip('「'+(selected.name||'该对象')+'」不支持拉伸；请点选一面墙或一道门',2600);
+    tip('「'+(selected.name||'该对象')+'」不支持拉伸；请点选一面墙、一道门或一扇窗',2600);
   }
 }
 function clearSelection(){selection=[];selected=null;tc.detach();clearDim();clearSelHighlight();applyLabelVisibility();renderProp();renderObjList();if(stretchMode){clearStretchHandles();refreshStretchTip();}}
@@ -2120,12 +2120,15 @@ function pickObject(e){
 /* ===== v31 端点拉伸：选中墙拖两端手柄改长度 ===== */
 var stretchHandles=new THREE.Group();stretchHandles.userData.handles=[];scene.add(stretchHandles);
 var stretchDrag=null;
-/* v53：可拉伸对象 = 墙 + 门（门沿两端改宽度、嵌墙时同步刷新墙洞） */
-function canStretch(o){return !!o&&!o.locked&&(o.shape==='wall'||o.shape==='door');}
-function stretchHost(o){ // 门嵌墙时返回宿主墙
-  if(o&&o.shape==='door'&&o.mount)return objects.filter(function(x){return x.id===o.mount.wallId;})[0]||null;
+/* v53：可拉伸对象 = 墙 + 门；v62：门窗全支持（门/窗/落地窗沿两端改宽度、嵌墙时同步刷新墙洞） */
+function canStretch(o){return !!o&&!o.locked&&(o.shape==='wall'||o.shape==='door'||o.shape==='window'||o.shape==='floorwin');}
+function stretchHost(o){ // 门窗嵌墙时返回宿主墙
+  if(isOpen(o)&&o.mount)return objects.filter(function(x){return x.id===o.mount.wallId;})[0]||null;
   return null;
 }
+/* v62：门窗/墙的提示用词统一 */
+function stretchNoun(o){return o&&o.shape==='wall'?'墙':(o&&o.shape==='door'?'门':'窗');}
+function stretchDim(o){return o&&o.shape==='wall'?'长度':'宽度';}
 var stretchTag=document.createElement('div');
 stretchTag.style.cssText='position:absolute;display:none;padding:3px 9px;background:#2f8fd8;color:#fff;border-radius:5px;font-size:12px;font-weight:600;pointer-events:none;transform:translate(-50%,-50%);z-index:20;white-space:nowrap;';
 vp.appendChild(stretchTag);
@@ -2167,9 +2170,10 @@ function buildStretchHandles(o){
 function showStretchTag(v){stretchTag.style.display=v?'block':'none';}
 function updateStretchTag(o){
   if(!stretchDrag)return;
-  var axis=stretchDrag.axis,p=new THREE.Vector3(o.x,0,o.z).addScaledVector(axis,stretchDrag.side*(o.w/2+0.10));
-  p.y=o.h*0.62+0.35;var sc=projectToScreen(p);
-  stretchTag.textContent=(o.shape==='door'?'↔ 门宽 ':'↔ 长 ')+o.w.toFixed(2)+' m';
+  var axis=stretchDrag.axis,baseY=o.mesh.position.y||0;
+  var p=new THREE.Vector3(o.x,0,o.z).addScaledVector(axis,stretchDrag.side*(o.w/2+0.10));
+  p.y=baseY+o.h*0.62+0.35;var sc=projectToScreen(p);
+  stretchTag.textContent='↔ '+stretchNoun(o)+stretchDim(o)+' '+o.w.toFixed(2)+' m';
   stretchTag.style.left=sc.x+'px';stretchTag.style.top=sc.y+'px';
 }
 function startStretch(e,h){
@@ -2208,9 +2212,11 @@ function onStretchMove(e){
   var nc=d.fixed.clone().addScaledVector(d.axis,d.side*newLen/2);
   o.w=+newLen.toFixed(3);
   if(host){
-    // v53：门嵌墙拉伸——中心沿墙贴合，更新沿墙比例 u，墙洞宽度随门宽变化
+    // v53/v62：门窗嵌墙拉伸——中心沿墙贴合，更新沿墙比例 u，墙洞宽度随窗/门宽变化
+    // v62：u 的上限按自身宽度算，保证拉宽后两端都不越出墙端
     var p=projectToWall(nc.x,nc.z,host);
-    var u=Math.max(-0.42,Math.min(0.42,p.u||0));
+    var limit=Math.max(0,Math.min(0.45,0.5-(o.w/2)/host.w-0.01));
+    var u=Math.max(-limit,Math.min(limit,p.u||0));
     o.mount.u=+u.toFixed(3);
     var ry=host.ry||0,uLen=u*host.w;
     o.x=+(host.x+uLen*Math.cos(ry)).toFixed(3);
@@ -2228,7 +2234,7 @@ function onStretchMove(e){
 function endStretch(e){
   var d=stretchDrag,o=d.o,moved=d.moved;
   stretchDrag=null;renderer.domElement.style.cursor='';orbit.enabled=true;showStretchTag(false);
-  if(moved){pushHistory();tip((o.shape==='door'?'门宽':'墙长')+'已改为 '+o.w.toFixed(2)+' m');buildStretchHandles(o);}
+  if(moved){pushHistory();tip(stretchNoun(o)+stretchDim(o)+'已改为 '+o.w.toFixed(2)+' m');buildStretchHandles(o);}
 }
 renderer.domElement.addEventListener('pointerdown',function(e){
   if(e.button===2){rightStart={x:e.clientX,y:e.clientY};return;}
