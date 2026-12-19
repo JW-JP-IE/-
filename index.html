@@ -335,7 +335,7 @@ header .ico{ font-size:13px; }
 <div id="app">
   <header>
     <div class="brand"><span class="mark"><i></i><i></i><i></i><i></i></span><span class="btxt">FACTORY LAYOUT<span class="sub">3D PLANNING STUDIO</span></span></div>
-    <div class="projchip" title="当前方案"><span class="savedot"></span>项目：<span id="projName" style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">三维模拟布局图</span> <b id="verTag" style="color:#2f7fb8;font-weight:700;margin-left:4px">v53</b></div>
+    <div class="projchip" title="当前方案"><span class="savedot"></span>项目：<span id="projName" style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">三维模拟布局图</span> <b id="verTag" style="color:#2f7fb8;font-weight:700;margin-left:4px">v54</b></div>
     <div class="grow"></div>
     <button class="topbtn" id="btnImportModel">⬆ 导入模型</button>
     <button class="topbtn" id="btnImportDxf">⬒ 导入CAD</button>
@@ -570,7 +570,7 @@ header .ico{ font-size:13px; }
 <script>
 (function(){
 'use strict';
-window.__appVersion='v53';
+window.__appVersion='v54';
 var $=function(s){return document.querySelector(s)};
 var vp=$('#viewport');
 function toast(t,ms){var e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast._t);toast._t=setTimeout(function(){e.style.display='none';},ms||2200);}
@@ -1991,6 +1991,9 @@ function drawDim(o){
 
 /* ============ 直接拖动物件 / 框选 / 点击选中 / 右键建组 ============ */
 var ray=new THREE.Raycaster(),mouse=new THREE.Vector2(),selStart=null,rightStart=null;
+/* v54：Line 默认阈值 1 米太大——白色描边线在 1 米外就被射线命中，点别的墙时先撞到左边房屋的描边，导致“点右墙选中左墙”。收紧到 4cm。 */
+if(ray.params&&ray.params.Line)ray.params.Line.threshold=0.04;
+if(ray.params&&ray.params.Points)ray.params.Points.threshold=0.04;
 var selbox=$('#selbox');
 var objDrag=null,spaceDown=false;
 var dragPlane=new THREE.Plane(),dragAnchor=new THREE.Vector3(),dragHit=new THREE.Vector3(),dragDelta=new THREE.Vector3();
@@ -1999,19 +2002,47 @@ function pickObject(e){
   setMouseRay(e);
   var cand=objects.filter(function(o){return o.visible!==false&&o.mesh;});
   var hits=ray.intersectObjects(cand.map(function(o){return o.mesh;}),true);
-  // v50：不再只看 hits[0]。标签 Sprite、包围盒描边、透明描边等辅助网格可能排在前面且没有 id，
-  // 逐个往后找第一个能映射到真实对象的命中，避免“部分墙体明明看得见却点不中”。
-  for(var i=0;i<hits.length;i++){
-    var node=hits[i].object;
+  // v54：把命中分成「实体 Mesh」与「辅助（描边 Line / 标签 Sprite / 玻璃）」两类。
+  // 旧逻辑取第一个有 id 的命中——若射线先掠过左边房屋的白色描边线（Line.threshold 曾达 1m），
+  // 就会把左墙当成点击目标，出现“点右墙却选中左边”。现在实体优先，辅助只在无实体命中时兜底。
+  function hitObj(h){
+    var node=h.object;
     while(node&&node.userData.id===undefined)node=node.parent;
-    if(!node)continue;
-    var o=objects.filter(function(x){return x.id===node.userData.id;})[0];
-    if(o)return o;
+    if(!node)return null;
+    return objects.filter(function(x){return x.id===node.userData.id;})[0]||null;
   }
+  var solids=[],auxHit=null;
+  for(var i=0;i<hits.length;i++){
+    var ob=hits[i].object,o=hitObj(hits[i]);
+    if(!o)continue;
+    // 辅助网格：线段描边、点、精灵标签、玻璃面 —— 不当作实体拾取目标
+    var isAux=ob.isLine||ob.isLineSegments||ob.isPoints||ob.isSprite||!!ob.userData.isGlass;
+    if(isAux){if(!auxHit)auxHit=o;continue;}
+    solids.push(o);
+  }
+  if(solids.length){
+    // v54：多个实体同时被射线穿过时（如房屋墙在前、独立墙在后），取「屏幕投影中心离点击点最近」的，
+    // 更符合“我点哪面墙就选哪面墙”的直觉，避免总选到最近的那一面（往往是左边房屋的墙）。
+    var rr=renderer.domElement.getBoundingClientRect(),px=e.clientX-rr.left,py=e.clientY-rr.top;
+    var uniq=[],seen={};solids.forEach(function(o){if(!seen[o.id]){seen[o.id]=1;uniq.push(o);}});
+    if(uniq.length===1)return uniq[0];
+    var best=uniq[0],bestD=Infinity,cc=new THREE.Vector3();
+    uniq.forEach(function(o){
+      var bb;try{bb=objectBox(o);}catch(err){return;}
+      if(!bb||bb.isEmpty())return;
+      bb.getCenter(cc).project(camera);
+      var sx=(cc.x+1)/2*rr.width,sy=(-cc.y+1)/2*rr.height;
+      var d=Math.hypot(sx-px,sy-py);
+      if(d<bestD){bestD=d;best=o;}
+    });
+    return best;
+  }
+  if(auxHit)return auxHit;
   // v50 屏幕空间容错：薄墙（深 0.2m）在斜视角下投影只有几像素，射线常从墙边擦过 → 一个 hit 都没有。
-  // 没命中时，点在某个对象屏幕投影的 9px 邻域内也算命中，取最近的一个。
+  // 没命中时，点在某个对象屏幕投影的邻域内也算命中。v54：候选按「屏幕距离」优先、其次「投影面积更小」优先，
+  // 避免成组房屋的大投影框盖住旁边的小对象（点小对象却选了大模型）。
   var r=renderer.domElement.getBoundingClientRect();
-  var px=e.clientX-r.left,py=e.clientY-r.top,best=null,bestD=9,c=new THREE.Vector3();
+  var px=e.clientX-r.left,py=e.clientY-r.top,best=null,bestD=9,bestArea=Infinity,c=new THREE.Vector3();
   cand.forEach(function(o){
     var bb;try{bb=objectBox(o);}catch(err){return;}
     if(!bb||bb.isEmpty())return;
@@ -2025,7 +2056,9 @@ function pickObject(e){
     if(!ok)return;
     var dx=Math.max(minx-px,0,px-maxx),dy=Math.max(miny-py,0,py-maxy);
     var d=Math.sqrt(dx*dx+dy*dy);
-    if(d<bestD){bestD=d;best=o;}
+    var area=(maxx-minx)*(maxy-miny);
+    if(d<bestD-0.5){bestD=d;best=o;bestArea=area;}        // 明显更近：距离优先
+    else if(Math.abs(d-bestD)<=0.5&&d<9&&area<bestArea){best=o;bestArea=area;} // 距离相近：取更小更精确的对象
   });
   return best;
 }
@@ -2234,7 +2267,9 @@ window.addEventListener('pointerup',function(e){
   var moved=Math.abs(e.clientX-selStart.x)+Math.abs(e.clientY-selStart.y)>6;
   var additive=e.shiftKey||e.ctrlKey||e.metaKey;
   if(moved)boxSelect(selStart,{x:e.clientX,y:e.clientY},additive);
-  else if(!additive&&(toolMode==='translate'||toolMode==='rotate'))clearSelection();
+  // v54：点空白/未命中对象时清空选中——不再局限于 translate/rotate。
+  // 旧逻辑在 stretch 等模式下点空白不清空，选中状态会卡在上一面墙上（用户所说“一直显示抓取的是左边”）。
+  else if(!additive&&!measureMode&&!drawMode&&!areaMode)clearSelection();
   selStart=null;
 });
 function boxSelect(a,b,additive){
@@ -4106,7 +4141,9 @@ try{
 /* v50：拉伸状态诊断——读 selected/selection 与提示条真实内容 */
 window.__selDbg=function(){
   var bar=$('#tipbar');
-  return {stretchMode:stretchMode,selected:selected?{id:selected.id,name:selected.name,shape:selected.shape,locked:!!selected.locked,group:!!selected.group}:null,selCount:selection.length,selection:selection.map(function(o){return {id:o.id,name:o.name,shape:o.shape};}),tipbar:bar?bar.textContent:null,tipVisible:bar?(bar.style.display!=='none'):false,handles:(stretchHandles.userData.handles||[]).length};
+  var tcObj=tc.object||null,tcName=null;
+  if(tcObj){while(tcObj&&tcObj.userData.id===undefined)tcObj=tcObj.parent;if(tcObj){var t=objects.filter(function(x){return x.id===tcObj.userData.id;})[0];tcName=t?t.name:('id='+tcObj.userData.id);}}
+  return {stretchMode:stretchMode,selected:selected?{id:selected.id,name:selected.name,shape:selected.shape,locked:!!selected.locked,group:!!selected.group}:null,selCount:selection.length,selection:selection.map(function(o){return {id:o.id,name:o.name,shape:o.shape};}),tcAttached:tcName,tcAxis:tc.axis||null,tipbar:bar?bar.textContent:null,tipVisible:bar?(bar.style.display!=='none'):false,handles:(stretchHandles.userData.handles||[]).length};
 };
 window.__pickDbg=function(clientX,clientY){
   var r=renderer.domElement.getBoundingClientRect();
@@ -4117,10 +4154,11 @@ window.__pickDbg=function(clientX,clientY){
   var chain=[];
   for(var i=0;i<Math.min(hits.length,8);i++){
     var node=hits[i].object,nm=node.name||node.type,id=null;
+    var aux=!!(node.isLine||node.isLineSegments||node.isPoints||node.isSprite||node.userData.isGlass);
     while(node&&node.userData.id===undefined)node=node.parent;
     if(node)id=node.userData.id;
     var o=objects.filter(function(x){return x.id===id;})[0];
-    chain.push({mesh:nm,id:id,obj:o?o.name:null,dist:+hits[i].distance.toFixed(2)});
+    chain.push({mesh:nm,aux:aux,id:id,obj:o?o.name:null,dist:+hits[i].distance.toFixed(2)});
   }
   var picked=pickObject({clientX:clientX,clientY:clientY});
   return {hits:hits.length,chain:chain,picked:picked?picked.name:null};
