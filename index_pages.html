@@ -570,7 +570,7 @@ header .ico{ font-size:13px; }
 <script>
 (function(){
 'use strict';
-window.__appVersion='v57';
+window.__appVersion='v58';
 var $=function(s){return document.querySelector(s)};
 var vp=$('#viewport');
 function toast(t,ms){var e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast._t);toast._t=setTimeout(function(){e.style.display='none';},ms||2200);}
@@ -4161,6 +4161,11 @@ function loop(){requestAnimationFrame(loop);
   renderer.render(scene,camera);
 }
 renderLib();renderObjList();renderProp();updateStats();renderSceneTree();renderList();renderSaves();
+// v58：右侧栏 HTML 默认 hidden，但初始化从没展开它，展开钮 rReopen 也不显示 → 刷新后右侧栏彻底消失。
+// 页面载入即默认展开右侧栏，保证「属性/场景/清单/存档」始终可达。
+toggleRPanel(true);
+// v57 定位完成后关闭诊断浮层（保留代码，需要时 window.__diagOn=true 可再开）
+window.__diagOn=false;if(diagBox)diagBox.style.display='none';
 camera.position.set(22,20,26);orbit.target.set(0,0,0);orbit.update();resize();loop();
 try{var s=localStorage.getItem('layout_autosave_v4');if(s){loadData(JSON.parse(s));saves.forEach(function(r){if(r.data===s){activeSaveId=r.id;svSetProj(r.name);}});renderSaves();}}catch(e){}
 try{
