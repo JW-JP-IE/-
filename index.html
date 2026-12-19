@@ -570,7 +570,7 @@ header .ico{ font-size:13px; }
 <script>
 (function(){
 'use strict';
-window.__appVersion='v54';
+window.__appVersion='v55';
 var $=function(s){return document.querySelector(s)};
 var vp=$('#viewport');
 function toast(t,ms){var e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast._t);toast._t=setTimeout(function(){e.style.display='none';},ms||2200);}
@@ -2021,21 +2021,11 @@ function pickObject(e){
     solids.push(o);
   }
   if(solids.length){
-    // v54：多个实体同时被射线穿过时（如房屋墙在前、独立墙在后），取「屏幕投影中心离点击点最近」的，
-    // 更符合“我点哪面墙就选哪面墙”的直觉，避免总选到最近的那一面（往往是左边房屋的墙）。
-    var rr=renderer.domElement.getBoundingClientRect(),px=e.clientX-rr.left,py=e.clientY-rr.top;
-    var uniq=[],seen={};solids.forEach(function(o){if(!seen[o.id]){seen[o.id]=1;uniq.push(o);}});
-    if(uniq.length===1)return uniq[0];
-    var best=uniq[0],bestD=Infinity,cc=new THREE.Vector3();
-    uniq.forEach(function(o){
-      var bb;try{bb=objectBox(o);}catch(err){return;}
-      if(!bb||bb.isEmpty())return;
-      bb.getCenter(cc).project(camera);
-      var sx=(cc.x+1)/2*rr.width,sy=(-cc.y+1)/2*rr.height;
-      var d=Math.hypot(sx-px,sy-py);
-      if(d<bestD){bestD=d;best=o;}
-    });
-    return best;
+    // v55：v54 用「屏幕投影中心离点击点最近」选实体是错的——长墙/房屋组的包围盒中心在墙中部，
+    // 点墙的一端时中心距很大，反而选中了中心恰好靠近点击点的另一面墙（"点右墙却选中左墙"）。
+    // 正确判据：射线从相机穿过点击点，最先撞到的实体就是视觉上点在它上面的那一面。
+    // hits 已按距离升序，solids 依 hits 顺序收集，故 solids[0] 即最近实体。
+    return solids[0];
   }
   if(auxHit)return auxHit;
   // v50 屏幕空间容错：薄墙（深 0.2m）在斜视角下投影只有几像素，射线常从墙边擦过 → 一个 hit 都没有。
