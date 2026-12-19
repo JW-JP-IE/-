@@ -570,7 +570,7 @@ header .ico{ font-size:13px; }
 <script>
 (function(){
 'use strict';
-window.__appVersion='v56';
+window.__appVersion='v57';
 var $=function(s){return document.querySelector(s)};
 var vp=$('#viewport');
 function toast(t,ms){var e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast._t);toast._t=setTimeout(function(){e.style.display='none';},ms||2200);}
@@ -2020,7 +2020,9 @@ function showPickDiag(e,o){
     if(d<24)near.push(ob.name+'#'+ob.id+' d='+d.toFixed(1)+' box='+Math.round(mxx-mnx)+'x'+Math.round(mxy-mny));
   });
   L.push('投影框邻近('+near.length+'):');near.slice(0,8).forEach(function(s){L.push(' '+s);});
-  L.push('objects='+objects.length);
+  L.push('sel=['+selection.map(function(x){return x.id;}).join(',')+'] tc='+((tc.object&&tc.object.userData&&tc.object.userData.id!==undefined)?tc.object.userData.id:'?'));
+  var ol=objects.filter(function(x){return x.shape==='wall';}).map(function(x){return x.id+':'+x.name+'@('+x.x+','+x.z+')';});
+  L.push('墙清单('+ol.length+'): '+ol.join(' '));
   diagBox.textContent=L.join('\n');diagBox.style.display='block';
 }
 /* v54：Line 默认阈值 1 米太大——白色描边线在 1 米外就被射线命中，点别的墙时先撞到左边房屋的描边，导致“点右墙选中左墙”。收紧到 4cm。 */
@@ -2225,7 +2227,9 @@ renderer.domElement.addEventListener('pointerdown',function(e){
       refreshSelHighlight();renderProp();renderObjList();
       return;
     }
-    if(selection.indexOf(o)<0||selection.length===1)selectOne(o);
+    // v57：普通点击一律单选并刷新 selected/tc/高亮。旧条件在多选残留时会跳过 selectOne，
+    // 导致 picked 是新墙但 selected/箭头仍是旧墙（“点右墙箭头却在左墙”）。
+    selectOne(o);
     if(o.locked){tip('对象已锁定，请先解锁再移动');return;}
     var y=o.mesh.position.y||0;
     dragPlane.set(new THREE.Vector3(0,1,0),-y);
