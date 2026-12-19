@@ -335,7 +335,7 @@ header .ico{ font-size:13px; }
 <div id="app">
   <header>
     <div class="brand"><span class="mark"><i></i><i></i><i></i><i></i></span><span class="btxt">FACTORY LAYOUT<span class="sub">3D PLANNING STUDIO</span></span></div>
-    <div class="projchip" title="当前方案"><span class="savedot"></span>项目：<span id="projName" style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">三维模拟布局图</span> <b id="verTag" style="color:#2f7fb8;font-weight:700;margin-left:4px">v60</b></div>
+    <div class="projchip" title="当前方案"><span class="savedot"></span>项目：<span id="projName" style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">三维模拟布局图</span> <b id="verTag" style="color:#2f7fb8;font-weight:700;margin-left:4px">v61</b></div>
     <div class="grow"></div>
     <button class="topbtn" id="btnImportModel">⬆ 导入模型</button>
     <button class="topbtn" id="btnImportDxf">⬒ 导入CAD</button>
@@ -570,7 +570,7 @@ header .ico{ font-size:13px; }
 <script>
 (function(){
 'use strict';
-window.__appVersion='v60';
+window.__appVersion='v61';
 /* v59：verTag 徽标静态写死为 v54 从未同步 → 把版本号真正写到页面徽标上，避免误判缓存/部署。 */
 (function(){var vt=document.getElementById('verTag');if(vt)vt.textContent=window.__appVersion;})();
 var $=function(s){return document.querySelector(s)};
@@ -1314,7 +1314,9 @@ tc.addEventListener('dragging-changed',function(e){
   // v52：新一次拖动开始，清除上次"已脱离"标记，允许重新吸附到墙
   if(e.value&&selected&&isOpen(selected))selected._dragDetached=false;
   if(!e.value&&selected){
-    if(isOpen(selected)){if(!autoSnapOpen(selected,3.5))onWindowMoved(selected);}
+    // v61：旋转工具拖动结束不再把门窗吸回墙面（否则旋转会被墙面朝向覆盖，永远转不动）
+    var _rotMode=(tc.getMode&&tc.getMode()==='rotate');
+    if(isOpen(selected)&&!_rotMode){if(!autoSnapOpen(selected,3.5))onWindowMoved(selected);}
     syncFromMesh();
     var avoided=resolveOverlap([{o:selected}]);
     if(avoided){ // tc 拖动改的是 mesh，同步属性后重挂 gizmo
@@ -1329,7 +1331,14 @@ tc.addEventListener('objectChange',function(){
   if(!selected)return;
   syncFromMesh();
   if(snapOn)applySnap(selected);
-  if(isOpen(selected)){if(!autoSnapOpen(selected,2.2))onWindowMoved(selected);}
+  if(isOpen(selected)){
+    if(tc.getMode&&tc.getMode()==='rotate'){
+      // v61：旋转工具下不再把门/窗吸回墙面——嵌墙的门窗开始旋转即脱离墙体（墙洞自动补上），变成自由旋转
+      if(selected.mount){unmountWindow(selected);tip((selected.shape==='door'?'门':'窗')+'已脱离墙体，可自由旋转（拖回墙边可重新嵌入）',2600);}
+      selected.ry=+selected.mesh.rotation.y.toFixed(3);
+    }
+    else if(!autoSnapOpen(selected,2.2))onWindowMoved(selected);
+  }
   else if(selected.shape==='wall')onWallMoved(selected);
 });
 scene.add(new THREE.HemisphereLight('#ffffff','#c4ced8',0.72));
@@ -1681,8 +1690,14 @@ function addOpeningOnWall(wall,shape,u){
   if(!preset)return null;
   var w=Math.min(preset.w,Math.max(0.4,wall.w-0.1));
   var h=Math.min(preset.h,Math.max(0.6,wall.h-0.1));
+  // v61：u 未指定时自动找墙上空位（避免多次添加叠在同一点）
+  if(u===undefined||u===null){
+    var used=objects.filter(function(x){return isOpen(x)&&x.mount&&x.mount.wallId===wall.id;}).map(function(x){return x.mount.u||0;});
+    var slots=[0,-0.24,0.24,-0.34,0.34,-0.12,0.12];u=0;
+    for(var si=0;si<slots.length;si++){var cu=slots[si];if(!used.some(function(v){return Math.abs(v-cu)<0.14;})){u=cu;break;}}
+  }
   var o=addObject({id:uid++,name:preset.name,type:'shape',shape:shape,g:'build',w:w,d:preset.d,h:h,color:preset.color,x:wall.x,z:wall.z});
-  embedInto(o,wall,u===undefined?0:u);
+  embedInto(o,wall,u);
   selectOne(o);pushHistory();
   toast('已在「'+(wall.name||'墙')+'」上嵌入'+preset.name);
   return o;
@@ -2704,6 +2719,20 @@ function libCard(it,isCustom){
   var el=document.createElement('div');el.className='card'+(isCustom?' custom':'');
   el.innerHTML=(isCustom?'<span class="ren" title="重命名">✎</span><span class="rm" title="删除">×</span>':'')+'<div class="ci">'+shapeIcon(it.shape||'box',it.icon)+'</div><div class="cn">'+esc(it.name)+'</div><div class="cs">'+it.w+'×'+it.d+'×'+it.h+' m</div>';
   el.onclick=function(){
+    /* v61：当前选中一面墙时，点库里的门/窗/落地窗 → 直接嵌到这面墙上（自动找空位），不用先生成固定位置再拖过去；
+       选中的是已嵌墙的门窗时，也把它所在的墙当目标（方便同一面墙连续加门窗）。 */
+    var _shape=it.shape||'box';
+    if(_shape==='door'||_shape==='window'||_shape==='floorwin'){
+      var _tw=null;
+      if(selected){
+        if(selected.shape==='wall'&&!selected.group)_tw=selected;
+        else if(isOpen(selected)&&selected.mount)_tw=objects.filter(function(x){return x.id===selected.mount.wallId;})[0]||null;
+      }
+      if(_tw){
+        var _em=addOpeningOnWall(_tw,_shape);
+        if(_em){if($('#side').classList.contains('hidden'))toggleSide(true);return;}
+      }
+    }
     var n=objects.length;
     var px=Math.round(((n%6-3)*2.2)/snapStep)*snapStep,pz=Math.round((Math.floor(n/6)*2.2-2)/snapStep)*snapStep;
     if(it.type==='model'&&it.modelData){
@@ -2714,8 +2743,11 @@ function libCard(it,isCustom){
         selectOne(o);if($('#side').classList.contains('hidden'))toggleSide(true);
       },lopt);return;
     }
-    var o=addObject({id:uid++,name:it.name,type:'shape',shape:it.shape||'box',g:it.g||'work',w:it.w,d:it.d,h:it.h,color:it.icon,x:px,z:pz,y:it.y||0});
-    if(isOpen(o)){if(autoSnapOpen(o,3.5))pushHistory();}
+    var o=addObject({id:uid++,name:it.name,type:'shape',shape:_shape,g:it.g||'work',w:it.w,d:it.d,h:it.h,color:it.icon,x:px,z:pz,y:it.y||0});
+    if(isOpen(o)){
+      // v61：不再自动吸到最近的墙（那会总落在固定一面墙上）；保持自由状态，拖到墙边自动嵌入
+      pushHistory();tip('已放置：拖到任意墙边会自动嵌入；或先选中一面墙，再点库里的门窗即可直接嵌入',3200);
+    }
     if(o.shape==='wall')refreshWallHoles(o);
     selectOne(o);if($('#side').classList.contains('hidden'))toggleSide(true);
   };
@@ -2871,6 +2903,15 @@ function rotateSelection(deg){
   // 选中墙时把门窗纳入同一变换，避免旋转后墙洞与门窗错位。
   var list=selection.slice();
   selection.forEach(function(o){if(o.shape==='wall')objects.forEach(function(w){if(isOpen(w)&&w.mount&&w.mount.wallId===o.id&&list.indexOf(w)<0)list.push(w);});});
+  /* v61：单独旋转嵌墙的门/窗时，先脱离墙体（同步补掉墙洞）再转——否则 onWindowMoved 会把朝向改回墙面，永远转不动。
+     若宿主墙也在本次选中集合里，则门窗随墙一起转，不脱离。 */
+  var detachedOpens=[];
+  selection.forEach(function(o){
+    if(!isOpen(o)||!o.mount)return;
+    var host=objects.filter(function(x){return x.id===o.mount.wallId;})[0];
+    if(host&&selection.indexOf(host)>=0)return;
+    unmountWindow(o);detachedOpens.push(o);
+  });
   list.forEach(function(o){
     var dx=o.mesh.position.x-center.x,dz=o.mesh.position.z-center.z;
     o.x=+(center.x+dx*cos+dz*sin).toFixed(3);
@@ -2880,7 +2921,7 @@ function rotateSelection(deg){
   });
   objects.forEach(function(o){if(o.shape==='wall'){onWallMoved(o);refreshWallHoles(o);}else if(isOpen(o)&&list.indexOf(o)>=0)onWindowMoved(o);});
   refreshSelHighlight();if(selected)drawDim(selected);renderProp();renderObjList();updateStats();pushHistory();
-  toast('已水平旋转 '+deg+'°'+(list.length>1?'（'+list.length+' 个对象）':''));
+  toast('已水平旋转 '+deg+'°'+(list.length>1?'（'+list.length+' 个对象）':'')+(detachedOpens.length?'（门窗已脱离墙体）':''));
 }
 
 /* 面积与设备清单 + 占地率 + BOM + 导出CSV（v40） */
@@ -3084,7 +3125,10 @@ function renderProp(){
     var par=$('#pArray');if(par)par.onclick=openArrayModal;
   }
   $('#pVisible').onclick=function(){o.visible=(o.visible===false);o.mesh.visible=o.visible;if(o.group){/* group mesh 同理 */}this.querySelector('.ai').textContent=o.visible?'◉':'◌';pushHistory();};
-  function setRot(deg){o.ry=deg*Math.PI/180;o.mesh.rotation.y=o.ry;var inp=$('#pR');if(inp)inp.value=Math.round(deg);if(isOpen(o))onWindowMoved(o);else if(o.shape==='wall'){onWallMoved(o);refreshWallHoles(o);}pushHistory();}
+  function setRot(deg){
+    // v61：嵌墙的门/窗要转角度，先脱离墙体（补上墙洞），否则 onWindowMoved 会把朝向改回墙面
+    if(isOpen(o)&&o.mount){unmountWindow(o);tip((o.shape==='door'?'门':'窗')+'已脱离墙体并旋转（拖回墙边可重新嵌入）',2400);}
+    o.ry=deg*Math.PI/180;o.mesh.rotation.y=o.ry;var inp=$('#pR');if(inp)inp.value=Math.round(deg);if(isOpen(o))onWindowMoved(o);else if(o.shape==='wall'){onWallMoved(o);refreshWallHoles(o);}pushHistory();}
   var curDeg=Math.round(o.ry*180/Math.PI);
   $('#pRot90').onclick=function(){setRot(curDeg+90);};
   $('#pRotN90').onclick=function(){setRot(curDeg-90);};
@@ -3111,7 +3155,7 @@ function renderProp(){
   $('#pX').onchange=function(){o.x=parseFloat(this.value)||0;o.mesh.position.x=o.x;if(isOpen(o))onWindowMoved(o);else if(o.shape==='wall')onWallMoved(o);drawDim(o);pushHistory();};
   $('#pY').onchange=function(){var v=parseFloat(this.value)||0;o.mesh.position.y=v;if(o.shape==='window'&&o.mount){o.mount.sill=+v.toFixed(2);var w=objects.filter(function(x){return x.id===o.mount.wallId;})[0];if(w)refreshWallHoles(w);}drawDim(o);pushHistory();};
   $('#pZ').onchange=function(){o.z=parseFloat(this.value)||0;o.mesh.position.z=o.z;if(isOpen(o))onWindowMoved(o);else if(o.shape==='wall')onWallMoved(o);drawDim(o);pushHistory();};
-  $('#pR').onchange=function(){o.ry=(parseFloat(this.value)||0)*Math.PI/180;o.mesh.rotation.y=o.ry;if(isOpen(o))onWindowMoved(o);else if(o.shape==='wall'){onWallMoved(o);refreshWallHoles(o);}pushHistory();};
+  $('#pR').onchange=function(){if(isOpen(o)&&o.mount){unmountWindow(o);tip((o.shape==='door'?'门':'窗')+'已脱离墙体并旋转（拖回墙边可重新嵌入）',2400);}o.ry=(parseFloat(this.value)||0)*Math.PI/180;o.mesh.rotation.y=o.ry;if(isOpen(o))onWindowMoved(o);else if(o.shape==='wall'){onWallMoved(o);refreshWallHoles(o);}pushHistory();};
   $('#pZone').onchange=function(){o.g=this.value;updateStats();pushHistory();};
   $('#pOp').oninput=function(){var v=parseFloat(this.value)/100;o.opacity=v;$('#pOpV').textContent=this.value+'%';o.mesh.traverse(function(n){if(n.isMesh&&n.material&&!n.userData.isGlass){n.material.transparent=v<1;n.material.opacity=v;}});pushHistorySoon();};
   var pSwEl=$('#pSw');if(pSwEl&&!isModel&&!isGroup)pSwEl.querySelectorAll('i').forEach(function(el){el.onclick=function(){o.color=this.getAttribute('data-c');rebuildMesh(o);if(o.shape==='wall')refreshWallHoles(o);var cc=$('#pCurColor'),hv=$('.hexval');if(cc)cc.style.background=o.color;if(hv)hv.textContent=o.color.toUpperCase();pSwEl.querySelectorAll('i').forEach(function(x){x.classList.remove('on');});this.classList.add('on');pushHistory();};});
