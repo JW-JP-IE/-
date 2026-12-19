@@ -299,7 +299,7 @@ header .ico{ font-size:13px; }
 <div id="app">
   <header>
     <div class="brand"><span class="mark"><i></i><i></i><i></i><i></i></span><span class="btxt">FACTORY LAYOUT<span class="sub">3D PLANNING STUDIO</span></span></div>
-    <div class="projchip"><span class="savedot"></span>项目：三维模拟布局图 <b id="verTag" style="color:#2f7fb8;font-weight:700;margin-left:4px">v43</b></div>
+    <div class="projchip"><span class="savedot"></span>项目：三维模拟布局图 <b id="verTag" style="color:#2f7fb8;font-weight:700;margin-left:4px">v44</b></div>
     <div class="grow"></div>
     <button class="topbtn" id="btnImportModel">⬆ 导入模型</button>
     <button class="topbtn" id="btnImportDxf">⬒ 导入CAD</button>
@@ -441,8 +441,10 @@ header .ico{ font-size:13px; }
       <button id="btnFocusSel" title="聚焦选中对象；未选中时聚焦全部">◎ 对焦选中</button>
       <button id="btnFitAll" title="将全部对象自动纳入画面">⤢ 全部适配</button>
       <div class="sep"></div>
-      <button id="btnFront" title="从正前方查看">▣ 正视</button>
-      <button id="btnSide" title="从右侧查看">▤ 侧视</button>
+      <button id="btnFront" title="正视：从 +Z 方向看（正立面）">▣ 正视</button>
+      <button id="btnBack" title="后视：从 -Z 方向看（背立面）">◫ 后视</button>
+      <button id="btnLeft" title="左视：从 -X 方向看（左立面）">◧ 左视</button>
+      <button id="btnRight" title="右视：从 +X 方向看（右立面）">▤ 右视</button>
       <div class="sep"></div>
       <button id="btnQuick90" title="选中对象水平旋转90° (R)">↻ 旋转 90°</button>
       <button id="btnQuick180" title="选中对象水平旋转180° (Shift+R)">↺ 旋转 180°</button>
@@ -518,7 +520,7 @@ header .ico{ font-size:13px; }
 <script>
 (function(){
 'use strict';
-window.__appVersion='v43';
+window.__appVersion='v44';
 var $=function(s){return document.querySelector(s)};
 var vp=$('#viewport');
 function toast(t,ms){var e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast._t);toast._t=setTimeout(function(){e.style.display='none';},ms||2200);}
@@ -1839,10 +1841,22 @@ var BUILD_SHAPES={wall:1,window:1,floorwin:1,door:1};
 function isEquip(o){ if(!o||FLAT_SHAPES[o.shape]||BUILD_SHAPES[o.shape]||PERSON_SHAPES[o.shape])return false; if(EQUIP_SHAPES[o.shape])return true; return (o.g==='work'&&o.shape==='cabinet')||o.g==='storage'||o.g==='robot'||o.g==='mep'; }
 function isPerson(o){ return !!PERSON_SHAPES[o.shape]||o.g==='person'; }
 function isPlanBlock(o){ return o.shape==='zone'||o.shape==='hazard'||o.shape==='area'; }
+function cadAreaInfo(){
+  /* v44：底图（CAD 平面图）的宽×深 = 建筑面积估算范围，用作没有规划区块时的占地率分母 */
+  try{
+    var bb=cadGroup&&cadGroup.userData&&cadGroup.userData.bbox;
+    if(!bb||bb.isEmpty())return null;
+    var sz=new THREE.Vector3();bb.getSize(sz);
+    if(!(sz.x>0&&sz.z>0))return null;
+    return {area:sz.x*sz.z,w:sz.x,d:sz.z};
+  }catch(e){return null;}
+}
 function planAreaInfo(){
   var zs=objects.filter(isPlanBlock), z=0;
   zs.forEach(function(o){ z+=o.w*o.d; });
   if(z>0) return {area:z,from:'分区块 '+zs.length+' 块合计',blocks:zs};
+  var ca=cadAreaInfo();
+  if(ca) return {area:ca.area,from:'底图范围 '+fmtM(ca.w)+'×'+fmtM(ca.d)+' m',blocks:[],cad:true};
   var box=new THREE.Box3(),n=0;
   objects.forEach(function(o){ if(FLAT_SHAPES[o.shape]||BUILD_SHAPES[o.shape])return; var b=objectBox(o); if(b&&!b.isEmpty()){box.union(b);n++;} });
   if(!n) return {area:0,from:'未放置物件',blocks:[]};
@@ -2561,10 +2575,12 @@ function viewBox(box,mode,silent){
   if(mode==='iso')dir=new THREE.Vector3(1,0.82,1).normalize();
   else if(mode==='top')dir=new THREE.Vector3(0,1,0.001).normalize();
   else if(mode==='front')dir=new THREE.Vector3(0,0.08,1).normalize();
-  else if(mode==='side')dir=new THREE.Vector3(1,0.08,0).normalize();
+  else if(mode==='back')dir=new THREE.Vector3(0,0.08,-1).normalize();
+  else if(mode==='left')dir=new THREE.Vector3(-1,0.08,0).normalize();
+  else if(mode==='side'||mode==='right')dir=new THREE.Vector3(1,0.08,0).normalize();
   else dir=camera.position.clone().sub(orbit.target).normalize();
   animateView(target,target.clone().addScaledVector(dir,dist));
-  var names={iso:'自动对角',top:'俯视',front:'正视',side:'侧视',focus:'对焦'};
+  var names={iso:'自动对角',top:'俯视',front:'正视',back:'后视',left:'左视',right:'右视',side:'右视',focus:'对焦'};
   if(!silent)tip(names[mode]||'视角已更新');
 }
 function viewScene(mode){
@@ -2642,7 +2658,7 @@ function renderList(){
     bomHtml+
     blockHtml+
     '<div class="segtk"><span class="t">分区面积 · 按构件库分类</span></div>'+zoneHtml+
-    '<div class="rnote">· 设备台数 / 设备占地只统计设备类构件（不含墙门窗、人员、区域平面块）。<br>· 规划面积优先取「区域规划」里的分区块 / 危险区域 / 暂存区面积之和，没有时用全部物件外包矩形；重叠部分不去重。<br>· 占地为外接矩形（宽×深）估算，供方案阶段参考，不作为定额或施工依据。</div>';
+    '<div class="rnote">· 设备台数 / 设备占地只统计设备类构件（不含墙门窗、人员、区域平面块）。<br>· 规划面积取值顺序：①「区域规划」里的分区块 / 危险区域 / 暂存区面积之和 → ②已导入 CAD 底图的宽×深 → ③全部物件外包矩形；重叠部分不去重。<br>· 占地率 = 设备占地合计 ÷ 规划面积；占地为外接矩形（宽×深）估算，供方案阶段参考，不作为定额或施工依据。</div>';
   $('#btnCsv').onclick=exportCsv;
   var bb=$('#btnCsvBom');if(bb)bb.onclick=exportBomCsv;
 }
@@ -2880,7 +2896,9 @@ $('#btnIso').onclick=function(){viewScene('iso');};
 $('#btnFocusSel').onclick=function(){viewScene('focus');};
 $('#btnFitAll').onclick=function(){clearSelection();viewScene('focus');};
 $('#btnFront').onclick=function(){viewScene('front');};
-$('#btnSide').onclick=function(){viewScene('side');};
+$('#btnBack').onclick=function(){viewScene('back');};
+$('#btnLeft').onclick=function(){viewScene('left');};
+$('#btnRight').onclick=function(){viewScene('right');};
 $('#btnQuick90').onclick=function(){rotateSelection(90);};
 $('#btnQuick180').onclick=function(){rotateSelection(180);};
 
