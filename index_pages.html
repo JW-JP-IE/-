@@ -335,7 +335,7 @@ header .ico{ font-size:13px; }
 <div id="app">
   <header>
     <div class="brand"><span class="mark"><i></i><i></i><i></i><i></i></span><span class="btxt">FACTORY LAYOUT<span class="sub">3D PLANNING STUDIO</span></span></div>
-    <div class="projchip" title="当前方案"><span class="savedot"></span>项目：<span id="projName" style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">三维模拟布局图</span> <b id="verTag" style="color:#2f7fb8;font-weight:700;margin-left:4px">v52</b></div>
+    <div class="projchip" title="当前方案"><span class="savedot"></span>项目：<span id="projName" style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">三维模拟布局图</span> <b id="verTag" style="color:#2f7fb8;font-weight:700;margin-left:4px">v53</b></div>
     <div class="grow"></div>
     <button class="topbtn" id="btnImportModel">⬆ 导入模型</button>
     <button class="topbtn" id="btnImportDxf">⬒ 导入CAD</button>
@@ -505,7 +505,7 @@ header .ico{ font-size:13px; }
       <div class="sep"></div>
       <button id="btnMove" class="on" title="移动工具">✥ 移动</button>
       <button id="btnRotate" title="旋转工具">⟳ 旋转</button>
-      <button id="btnStretch" title="端点拉伸：选中墙，拖两端蓝色圆点改长度">↔ 拉伸</button>
+      <button id="btnStretch" title="端点拉伸：选中墙或门，拖两端蓝色圆点改长度/宽度">↔ 拉伸</button>
       <div class="sep"></div>
       <button id="btnMeasure" title="测距">📏 测距</button>
       <button id="btnDraw" title="画线">✎ 画线</button>
@@ -570,7 +570,7 @@ header .ico{ font-size:13px; }
 <script>
 (function(){
 'use strict';
-window.__appVersion='v52';
+window.__appVersion='v53';
 var $=function(s){return document.querySelector(s)};
 var vp=$('#viewport');
 function toast(t,ms){var e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast._t);toast._t=setTimeout(function(){e.style.display='none';},ms||2200);}
@@ -1813,26 +1813,26 @@ function updateSelHighlight(){
    任何选中/取消/切换/进出拉伸模式都调用它，提示与画面始终一致。 */
 function refreshStretchTip(){
   if(!stretchMode)return;
-  if(!selected||selection.length!==1){tip('端点拉伸：点选一面墙，再拖两端蓝色圆点改长度',2400);return;}
-  if(selected.shape==='wall'){
-    if(selected.locked)tip('这面墙已锁定：先在右侧属性面板点「解锁」再拉伸',3000);
-    else tip('已选中墙（'+selected.w.toFixed(2)+'m）：拖动两端蓝色圆点即可改长度',2200);
+  if(!selected||selection.length!==1){tip('端点拉伸：点选墙或门，再拖两端蓝色圆点改尺寸',2400);return;}
+  if(canStretch(selected)){
+    if(selected.locked)tip('该对象已锁定：先在右侧属性面板点「解锁」再拉伸',3000);
+    else tip('已选中'+(selected.shape==='door'?'门':'墙')+'（'+selected.w.toFixed(2)+'m）：拖动两端蓝色圆点即可改'+(selected.shape==='door'?'宽度':'长度'),2200);
   }else{
-    tip('「'+(selected.name||'该对象')+'」不是原生墙，拉伸只支持墙；请点选一面墙',2600);
+    tip('「'+(selected.name||'该对象')+'」不支持拉伸；请点选一面墙或一道门',2600);
   }
 }
 function clearSelection(){selection=[];selected=null;tc.detach();clearDim();clearSelHighlight();applyLabelVisibility();renderProp();renderObjList();if(stretchMode){clearStretchHandles();refreshStretchTip();}}
 function selectOne(o){
   if(!o){clearSelection();return;}
   selection=[o];selected=o;tc.attach(o.mesh);tc.enabled=!o.locked;drawDim(o);refreshSelHighlight();applyLabelVisibility();renderProp();renderObjList();
-  if(stretchMode){tc.detach();if(o.shape==='wall'&&!o.locked)buildStretchHandles(o);else clearStretchHandles();refreshStretchTip();}
+  if(stretchMode){tc.detach();if(canStretch(o))buildStretchHandles(o);else clearStretchHandles();refreshStretchTip();}
 }
 function selectMany(arr,additive){
   if(!additive){selection=arr.slice();}
   else{arr.forEach(function(o){if(selection.indexOf(o)<0)selection.push(o);});}
   if(selection.length===1){selected=selection[0];tc.attach(selected.mesh);tc.enabled=!selected.locked;drawDim(selected);}
   else{selected=null;tc.detach();clearDim();}
-  if(stretchMode){tc.detach();if(selected&&selected.shape==='wall'&&!selected.locked)buildStretchHandles(selected);else clearStretchHandles();refreshStretchTip();}
+  if(stretchMode){tc.detach();if(canStretch(selected))buildStretchHandles(selected);else clearStretchHandles();refreshStretchTip();}
   refreshSelHighlight();applyLabelVisibility();renderProp();renderObjList();
 }
 function syncFromMesh(){
@@ -2032,6 +2032,12 @@ function pickObject(e){
 /* ===== v31 端点拉伸：选中墙拖两端手柄改长度 ===== */
 var stretchHandles=new THREE.Group();stretchHandles.userData.handles=[];scene.add(stretchHandles);
 var stretchDrag=null;
+/* v53：可拉伸对象 = 墙 + 门（门沿两端改宽度、嵌墙时同步刷新墙洞） */
+function canStretch(o){return !!o&&!o.locked&&(o.shape==='wall'||o.shape==='door');}
+function stretchHost(o){ // 门嵌墙时返回宿主墙
+  if(o&&o.shape==='door'&&o.mount)return objects.filter(function(x){return x.id===o.mount.wallId;})[0]||null;
+  return null;
+}
 var stretchTag=document.createElement('div');
 stretchTag.style.cssText='position:absolute;display:none;padding:3px 9px;background:#2f8fd8;color:#fff;border-radius:5px;font-size:12px;font-weight:600;pointer-events:none;transform:translate(-50%,-50%);z-index:20;white-space:nowrap;';
 vp.appendChild(stretchTag);
@@ -2042,7 +2048,7 @@ function clearStretchHandles(){
 }
 function buildStretchHandles(o){
   clearStretchHandles();
-  if(!o||o.shape!=='wall'||o.locked)return;
+  if(!canStretch(o))return;
   o.mesh.updateMatrixWorld(true);
   var q=o.mesh.getWorldQuaternion(new THREE.Quaternion());
   var axis=new THREE.Vector3(1,0,0).applyQuaternion(q);axis.y=0;
@@ -2075,11 +2081,11 @@ function updateStretchTag(o){
   if(!stretchDrag)return;
   var axis=stretchDrag.axis,p=new THREE.Vector3(o.x,0,o.z).addScaledVector(axis,stretchDrag.side*(o.w/2+0.10));
   p.y=o.h*0.62+0.35;var sc=projectToScreen(p);
-  stretchTag.textContent='↔ 长 '+o.w.toFixed(2)+' m';
+  stretchTag.textContent=(o.shape==='door'?'↔ 门宽 ':'↔ 长 ')+o.w.toFixed(2)+' m';
   stretchTag.style.left=sc.x+'px';stretchTag.style.top=sc.y+'px';
 }
 function startStretch(e,h){
-  if(!selected||selected.shape!=='wall'||selected.locked)return;
+  if(!canStretch(selected))return;
   var o=selected,side=h.userData.stretchEnd;
   var q=o.mesh.getWorldQuaternion(new THREE.Quaternion());
   var axis=new THREE.Vector3(1,0,0).applyQuaternion(q);axis.y=0;
@@ -2104,22 +2110,37 @@ function onStretchMove(e){
   // v47：按“相对按下点的位移”计算新长度，抓着手柄那一下墙长不会先跳半个球径
   var proj=d.startW+hit.clone().sub(d.startHit).dot(d.axis)*d.side;
   var minL=Math.max(o.d*2,0.4);
+  var host=stretchHost(o);                       // v53：门嵌墙时的宿主墙
+  var maxL=host?Math.max(minL,host.w-0.1):60;    // 门宽不超过墙长（留出边距）
   var newLen=Math.max(minL,proj);
   if(snapOn)newLen=Math.max(minL,Math.round(newLen/snapStep)*snapStep);
-  newLen=Math.min(newLen,60);
+  newLen=Math.min(newLen,maxL);
   if(Math.abs(newLen-d.lastLen)<1e-4)return;   // 长度没变就不重建网格，减少抖动/闪烁
   d.lastLen=newLen;
   var nc=d.fixed.clone().addScaledVector(d.axis,d.side*newLen/2);
-  o.w=+newLen.toFixed(3);o.x=+nc.x.toFixed(3);o.z=+nc.z.toFixed(3);
-  o.mesh.position.x=o.x;o.mesh.position.z=o.z;
+  o.w=+newLen.toFixed(3);
+  if(host){
+    // v53：门嵌墙拉伸——中心沿墙贴合，更新沿墙比例 u，墙洞宽度随门宽变化
+    var p=projectToWall(nc.x,nc.z,host);
+    var u=Math.max(-0.42,Math.min(0.42,p.u||0));
+    o.mount.u=+u.toFixed(3);
+    var ry=host.ry||0,uLen=u*host.w;
+    o.x=+(host.x+uLen*Math.cos(ry)).toFixed(3);
+    o.z=+(host.z+uLen*Math.sin(ry)).toFixed(3);
+    o.ry=ry;
+  }else{
+    o.x=+nc.x.toFixed(3);o.z=+nc.z.toFixed(3);
+    o.mesh.position.x=o.x;o.mesh.position.z=o.z;
+  }
   rebuildMesh(o);buildStretchHandles(o);
-  reflowOpeningsOnWall(o);
+  if(o.shape==='wall')reflowOpeningsOnWall(o);
+  else if(host)refreshWallHoles(host);           // v53：门宽变了，重建宿主墙的洞口
   updateStretchTag(o);
 }
 function endStretch(e){
   var d=stretchDrag,o=d.o,moved=d.moved;
   stretchDrag=null;renderer.domElement.style.cursor='';orbit.enabled=true;showStretchTag(false);
-  if(moved){pushHistory();tip('墙长已改为 '+o.w.toFixed(2)+' m');buildStretchHandles(o);}
+  if(moved){pushHistory();tip((o.shape==='door'?'门宽':'墙长')+'已改为 '+o.w.toFixed(2)+' m');buildStretchHandles(o);}
 }
 renderer.domElement.addEventListener('pointerdown',function(e){
   if(e.button===2){rightStart={x:e.clientX,y:e.clientY};return;}
@@ -3053,7 +3074,7 @@ function setTool(mode){
   tc.enabled=(mode!=='stretch')&&!(selected&&selected.locked);
   if(tc.visible){tc.setMode(mode==='rotate'?'rotate':'translate');if(selected)tc.attach(selected.mesh);}else tc.detach();
   if(stretchMode){
-    if(selected&&selected.shape==='wall'&&!selected.locked)buildStretchHandles(selected);
+    if(canStretch(selected))buildStretchHandles(selected);
     else clearStretchHandles();
   }
   else clearStretchHandles();
@@ -4051,7 +4072,7 @@ document.addEventListener('keyup',function(e){
 function resize(){var w=vp.clientWidth,h=vp.clientHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);drawDim(selected);}
 window.addEventListener('resize',resize);
 renderer.domElement.addEventListener('pointerdown',function(){camAnim=null;},{passive:true});
-renderer.domElement.addEventListener('wheel',function(){camAnim=null;if(stretchMode&&selected&&selected.shape==='wall'&&!selected.locked)setTimeout(function(){buildStretchHandles(selected);},0);},{passive:true});
+renderer.domElement.addEventListener('wheel',function(){camAnim=null;if(stretchMode&&canStretch(selected))setTimeout(function(){buildStretchHandles(selected);},0);},{passive:true});
 var _sig='';
 function loop(){requestAnimationFrame(loop);
   if(camAnim){
