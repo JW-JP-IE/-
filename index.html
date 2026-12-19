@@ -335,7 +335,7 @@ header .ico{ font-size:13px; }
 <div id="app">
   <header>
     <div class="brand"><span class="mark"><i></i><i></i><i></i><i></i></span><span class="btxt">FACTORY LAYOUT<span class="sub">3D PLANNING STUDIO</span></span></div>
-    <div class="projchip" title="当前方案"><span class="savedot"></span>项目：<span id="projName" style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">三维模拟布局图</span> <b id="verTag" style="color:#2f7fb8;font-weight:700;margin-left:4px">v48</b></div>
+    <div class="projchip" title="当前方案"><span class="savedot"></span>项目：<span id="projName" style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">三维模拟布局图</span> <b id="verTag" style="color:#2f7fb8;font-weight:700;margin-left:4px">v49</b></div>
     <div class="grow"></div>
     <button class="topbtn" id="btnImportModel">⬆ 导入模型</button>
     <button class="topbtn" id="btnImportDxf">⬒ 导入CAD</button>
@@ -472,8 +472,12 @@ header .ico{ font-size:13px; }
         <div class="sv-tip">方案存在本机浏览器里，点「打开」直接恢复；换电脑用下方「导出 / 导入 JSON」。</div>
         <div class="sv-inrow"><input type="text" id="svName" maxlength="40" placeholder="方案名称（留空自动命名）"><button id="svSaveNow" title="把当前场景保存为一条记录">保存当前</button></div>
         <div id="svList"></div>
-        <div class="sv-io"><button id="svExport" title="把当前场景导出为 .json 文件">⤓ 导出 JSON</button><button id="svImport" title="从 .json 文件导入并存入记录">⤒ 导入 JSON</button></div>
+        <div class="sv-io"><button id="svExport" title="把当前场景导出为 .json 文件">⤓ 导出当前场景</button><button id="svImport" title="从 .json 文件导入并存入记录">⤒ 导入场景</button></div>
+        <div class="sv-io" style="padding-top:2px"><button id="svLibExport" title="把所有保存记录打包成一个文件，拷到另一台设备导入">⤓ 导出场景库</button><button id="svLibImport" title="导入其他设备导出的场景库文件，合并记录">⤒ 导入场景库</button></div>
+        <div class="sv-io" style="padding-top:2px"><button id="svShare" title="把当前场景编码进链接，发给对方打开即可查看">🔗 生成分享链接</button></div>
+        <div class="sv-tip" style="padding-top:6px">跨设备用法：导出「场景库」文件 → 拷到另一台设备 → 导入场景库；小场景也可以生成链接直接分享。</div>
         <div class="sv-quota" id="svQuota"></div>
+        <input type="file" id="libFileIn" accept=".json,application/json" style="display:none">
       </div>
       <div class="rfoot" id="rFoot">三维模拟布局图 · 单位 m</div>
       <div class="foldbtn" id="rFoldBtn">收起面板 ›</div>
@@ -531,6 +535,7 @@ header .ico{ font-size:13px; }
 <div class="ctxmenu" id="ctxmenu"></div>
 
 <div class="modal" id="copyModal"><div class="box"><h2>复制 / 整组复制</h2><p id="copyDesc"></p><div class="row"><div><label>X 偏移（米）</label><input type="number" id="copyDx" step="0.1" value="1"></div><div><label>Z 偏移（米）</label><input type="number" id="copyDz" step="0.1" value="0"></div></div><label style="display:flex;gap:6px;align-items:center;font-size:11.5px;color:#5d6b7a;margin-bottom:6px"><input type="checkbox" id="copySnap" checked style="width:auto"> 偏移量按当前栅格（<span id="copyStep">0.1</span> m）吸附</label><div class="foot"><button id="copyCancel">取消</button><button class="pri" id="copyOk">确认复制</button></div></div></div>
+<div class="modal" id="saveNameModal"><div class="box" style="width:430px"><h2>保存方案</h2><p>给这次保存起个名字，方便在右侧「存档」里找到并直接打开；同名会覆盖更新。</p><div class="row" style="grid-template-columns:1fr"><div><label>方案名称</label><input type="text" id="saveNameInput" maxlength="40" placeholder="例如：一层装配线布局"></div></div><div class="foot"><button id="saveNameQuick">快速保存（沿用当前名）</button><button id="saveNameCancel">取消</button><button class="pri" id="saveNameOk">保存</button></div></div></div>
 <div class="modal" id="arrayModal"><div class="box"><h2>阵列</h2><p id="arrayDesc"></p><div class="row"><div><label>列数（沿 X）</label><input type="number" id="arrNx" min="1" max="60" step="1" value="3"></div><div><label>行数（沿 Z）</label><input type="number" id="arrNz" min="1" max="60" step="1" value="1"></div><div><label>列间距 X（米）</label><input type="number" id="arrDx" min="0" step="0.1" value="2"></div><div><label>行间距 Z（米）</label><input type="number" id="arrDz" min="0" step="0.1" value="2"></div></div><div style="font-size:11.5px;color:#5d6b7a;margin-bottom:4px" id="arrayHint"></div><div class="foot"><button id="arrCancel">取消</button><button class="pri" id="arrOk">生成阵列</button></div></div></div>
 
 <div class="modal" id="modal"><div class="box"><h2 id="mTitle">方案数据</h2><p id="mDesc"></p><textarea id="mText" spellcheck="false"></textarea><div class="foot"><button id="mCancel">取消</button><button class="pri" id="mOk">确定</button></div></div></div>
@@ -565,7 +570,7 @@ header .ico{ font-size:13px; }
 <script>
 (function(){
 'use strict';
-window.__appVersion='v48';
+window.__appVersion='v49';
 var $=function(s){return document.querySelector(s)};
 var vp=$('#viewport');
 function toast(t,ms){var e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast._t);toast._t=setTimeout(function(){e.style.display='none';},ms||2200);}
@@ -3831,20 +3836,74 @@ function renderSaves(){
     };
   });
 }
-$('#btnSave').onclick=function(){
-  var n=($('#svName')&&$('#svName').value||'').trim();
+function openSaveNameDialog(){
+  var cur=activeSaveId?svFind(activeSaveId):null;
+  var pn=($('#projName')||{}).textContent||'';
+  var suggest=cur?cur.name:((pn&&pn!=='三维模拟布局图')?pn:svAutoName());
+  $('#saveNameInput').value=suggest;
+  $('#saveNameModal').style.display='flex';
+  setTimeout(function(){var el=$('#saveNameInput');el.focus();el.select();},30);
+}
+function finishSaveName(quick){
+  var cur=activeSaveId?svFind(activeSaveId):null;
+  var n=quick?(cur?cur.name:svAutoName()):($('#saveNameInput').value||'').trim();
+  if(!n)n=svAutoName();
   var rec=saveRecord(n);
+  $('#saveNameModal').style.display='none';
   if(!rec)return;
-  if(n&&$('#svName'))$('#svName').value='';
-  // 右侧面板收起时自动展开，停在「属性」不打断当前操作，保存记录在「存档」页签（徽标 +1）
+  if($('#svName')&&$('#svName').value)$('#svName').value='';
   if($('#rpanel')&&$('#rpanel').classList.contains('hidden'))toggleRPanel(true);
   var tb=$('#rtabSave');
   if(tb){tb.style.transition='none';tb.style.background='#fff3ea';setTimeout(function(){tb.style.transition='background .8s';tb.style.background='';},60);}
-};
+}
+$('#btnSave').onclick=openSaveNameDialog;
+$('#saveNameCancel').onclick=function(){$('#saveNameModal').style.display='none';};
+$('#saveNameOk').onclick=function(){finishSaveName(false);};
+$('#saveNameQuick').onclick=function(){finishSaveName(true);};
+$('#saveNameInput').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();finishSaveName(false);}});
+$('#saveNameModal').addEventListener('pointerdown',function(e){if(e.target===this)this.style.display='none';});
 if($('#svSaveNow'))$('#svSaveNow').onclick=function(){var n=($('#svName').value||'').trim();var rec=saveRecord(n);if(rec)$('#svName').value='';};
 if($('#svName'))$('#svName').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();$('#svSaveNow').click();}});
 if($('#svExport'))$('#svExport').onclick=function(){var s=serialize();dl(new Blob([s],{type:'application/json'}),'布局方案-'+stamp()+'.json');toast('已导出 JSON 文件',1800);};
 if($('#svImport'))$('#svImport').onclick=function(){$('#fileIn').value='';$('#fileIn').click();};
+/* v49：场景库文件（跨设备手工搬运记录） */
+if($('#svLibExport'))$('#svLibExport').onclick=function(){
+  if(!saves.length){toast('还没有保存记录，先点右上角「保存」存一条');return;}
+  var lib={kind:'layout-scene-library',v:1,exported:new Date().toISOString(),records:saves.map(function(r){return {id:r.id,name:r.name,time:r.time,data:r.data,stat:r.stat};})};
+  dl(new Blob([JSON.stringify(lib,null,1)],{type:'application/json'}),'场景库-'+stamp()+'.json');
+  toast('已导出场景库：'+saves.length+' 条记录',2600);
+};
+if($('#svLibImport'))$('#svLibImport').onclick=function(){$('#libFileIn').value='';$('#libFileIn').click();};
+if($('#libFileIn'))$('#libFileIn').onchange=function(){
+  var f=this.files[0];if(!f)return;var rd=new FileReader();
+  rd.onload=function(){
+    var o;try{o=JSON.parse(rd.result);}catch(e){alert('文件解析失败：'+e.message);return;}
+    var recs=Array.isArray(o)?o:(o&&o.records||[]);
+    if(!recs.length||!recs.every(function(r){return r&&typeof r.data==='string'&&r.name;})){alert('这不是有效的场景库文件（需要包含 records 数组）');return;}
+    var prev=saves.slice(),added=0,skipped=0;
+    recs.forEach(function(r){
+      if(saves.length>=MAX_SAVES)return;
+      var nm=String(r.name).slice(0,40);
+      if(saves.some(function(x){return x.name===nm&&x.data===r.data;})){skipped++;return;}
+      if(saves.some(function(x){return x.name===nm;}))nm=(nm+' ·导入').slice(0,40);
+      saves.push({id:'s'+(Date.now()+Math.floor(Math.random()*10000)),name:nm,time:r.time||Date.now(),data:r.data,stat:r.stat||null});
+      added++;
+    });
+    saves.sort(function(a,b){return (b.time||0)-(a.time||0);});
+    if(!svPersist()){saves=prev;toast('本机空间不足，导入失败：请先删掉旧记录再试',4200);return;}
+    renderSaves();toast('已合并 '+added+' 条记录'+(skipped?'（跳过 '+skipped+' 条重复）':'')+'，共 '+saves.length+' 条',3200);
+  };rd.readAsText(f);
+};
+/* v49：分享链接（场景编码进 URL，无需后端；大场景改用场景库文件） */
+function b64enc(str){var bytes=new TextEncoder().encode(str),bin='',CH=8192;for(var i=0;i<bytes.length;i+=CH)bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+CH));return btoa(bin);}
+function b64dec(s){var bin=atob(s),bytes=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);return new TextDecoder().decode(bytes);}
+if($('#svShare'))$('#svShare').onclick=function(){
+  var s=serialize();
+  if(s.length>12000){toast('场景数据约 '+Math.round(s.length/1024)+' KB，链接放不下；请用「导出场景库」文件分享',4600);return;}
+  var link=location.href.split('#')[0]+'#scene='+b64enc(s);
+  try{navigator.clipboard.writeText(link).then(function(){toast('分享链接已复制（约 '+Math.round(link.length/1024)+' KB）',2800);},function(){});}catch(e){}
+  openModal('分享链接','复制下面的链接发给对方；对方打开后会自动载入这个场景。含模型的场景请改用「导出场景库」文件。',link,function(){return true;});
+};
 $('#btnLoad').onclick=function(){$('#fileIn').value='';$('#fileIn').click();};
 $('#fileIn').onchange=function(){var f=this.files[0];if(!f)return;var rd=new FileReader();rd.onload=function(){
   var d;try{d=JSON.parse(rd.result);}catch(e){alert('文件解析失败：'+e.message);return;}
@@ -3897,6 +3956,11 @@ $('#arrOk').onclick=doArray;
 document.addEventListener('keydown',function(e){
   var tag=(e.target&&e.target.tagName)||'';
   var typing=(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT');
+  // v49：输入框内按 Esc 也要能关闭「保存方案」命名弹窗（下面 typing 会提前 return）
+  if(e.key==='Escape'){
+    var sn=$('#saveNameModal');
+    if(sn&&sn.style.display==='flex'){e.preventDefault();sn.style.display='none';return;}
+  }
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();if(e.shiftKey)redo();else undo();return;}
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){e.preventDefault();redo();return;}
   if(!typing&&e.code==='Space'){e.preventDefault();if(!spaceDown){spaceDown=true;orbit.mouseButtons.LEFT=THREE.MOUSE.ROTATE;renderer.domElement.style.cursor='';}return;}
@@ -3905,6 +3969,8 @@ document.addEventListener('keydown',function(e){
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='d'){e.preventDefault();openCopyModal();return;}
   if(e.key==='Delete'&&selection.length){selection.slice().forEach(removeObject);}
   if(e.key==='Escape'){
+    var sn=$('#saveNameModal');
+    if(sn&&sn.style.display==='flex'){sn.style.display='none';return;}
     var cm=$('#copyModal'),am=$('#arrayModal');
     if(cm&&cm.style.display==='flex'){cm.style.display='none';return;}
     if(am&&am.style.display==='flex'){am.style.display='none';return;}
@@ -3961,6 +4027,18 @@ function loop(){requestAnimationFrame(loop);
 renderLib();renderObjList();renderProp();updateStats();renderSceneTree();renderList();renderSaves();
 camera.position.set(22,20,26);orbit.target.set(0,0,0);orbit.update();resize();loop();
 try{var s=localStorage.getItem('layout_autosave_v4');if(s){loadData(JSON.parse(s));saves.forEach(function(r){if(r.data===s){activeSaveId=r.id;svSetProj(r.name);}});renderSaves();}}catch(e){}
+try{
+  var h=location.hash||'';
+  if(h.indexOf('#scene=')===0){
+    var d=JSON.parse(b64dec(h.slice(7)));
+    loadData(d);
+    var rec=saveRecord('分享场景 '+stamp(),{silent:true});
+    history.replaceState(null,'',location.pathname+location.search);
+    if($('#rpanel')&&$('#rpanel').classList.contains('hidden'))toggleRPanel(true);
+    toast('已通过分享链接载入场景'+(rec?'，并存入「存档」':''),3600);
+  }
+}catch(e){if(location.hash.indexOf('#scene=')===0)toast('分享链接无效或已损坏',3200);}
+
 window.__stretchInfo=function(){
   var rect=renderer.domElement.getBoundingClientRect();
   var hs=(stretchHandles.userData.handles||[]).map(function(h){var v=h.getWorldPosition(new THREE.Vector3()).project(camera);return{x:+(((v.x+1)/2)*rect.width+rect.left).toFixed(1),y:+(((-v.y+1)/2)*rect.height+rect.top).toFixed(1)};});
