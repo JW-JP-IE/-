@@ -299,7 +299,7 @@ header .ico{ font-size:13px; }
 <div id="app">
   <header>
     <div class="brand"><span class="mark"><i></i><i></i><i></i><i></i></span><span class="btxt">FACTORY LAYOUT<span class="sub">3D PLANNING STUDIO</span></span></div>
-    <div class="projchip"><span class="savedot"></span>项目：三维模拟布局图 <b id="verTag" style="color:#2f7fb8;font-weight:700;margin-left:4px">v44</b></div>
+    <div class="projchip"><span class="savedot"></span>项目：三维模拟布局图 <b id="verTag" style="color:#2f7fb8;font-weight:700;margin-left:4px">v45</b></div>
     <div class="grow"></div>
     <button class="topbtn" id="btnImportModel">⬆ 导入模型</button>
     <button class="topbtn" id="btnImportDxf">⬒ 导入CAD</button>
@@ -476,7 +476,7 @@ header .ico{ font-size:13px; }
       <button id="btnGrid" title="网格" class="on">▦ 网格</button>
     </div>
 
-    <div class="hint" id="hint">左键点选/拖物件 · 空白拖动框选 · <b>右键对象/空白出菜单（复制·建组·阵列·测距）</b> · 中键或空格+左键旋转 · 右键拖动平移 · 滚轮缩放 · Shift 追加多选 · <b>F 对焦 · R 旋转 · Ctrl+G 建组 · Ctrl+D 复制 · 方向键 0.1m 微调 · Esc 退出工具</b></div>
+    <div class="hint" id="hint">左键点选/拖物件 · 空白拖动框选 · <b>右键对象/空白出菜单（复制·建组·阵列·测距）</b> · 中键或空格+左键旋转 · 右键拖动平移 · 滚轮缩放 · Shift 追加多选 · <b>F 对焦 · R 旋转 · Ctrl+G 建组 · Ctrl+D 复制 · 方向键按画面方向微调（Shift ×10） · Esc 退出工具</b></div>
     <div class="compass" id="compass"><div class="ring"></div><span class="tick n">N</span><span class="tick s">S</span><span class="tick e">E</span><span class="tick w">W</span><div class="needle" id="needle"></div></div>
     <div class="selbox" id="selbox"></div>
     <div class="tipbar" id="tipbar"></div>
@@ -520,7 +520,7 @@ header .ico{ font-size:13px; }
 <script>
 (function(){
 'use strict';
-window.__appVersion='v44';
+window.__appVersion='v45';
 var $=function(s){return document.querySelector(s)};
 var vp=$('#viewport');
 function toast(t,ms){var e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast._t);toast._t=setTimeout(function(){e.style.display='none';},ms||2200);}
@@ -1245,7 +1245,18 @@ var orbit=new THREE.OrbitControls(camera,renderer.domElement);
 orbit.enableDamping=true; orbit.dampingFactor=0.08; orbit.maxPolarAngle=Math.PI/2-0.02; orbit.minDistance=2; orbit.maxDistance=130;
 // 手势：左键选中/直接拖动物件；中键旋转、右键平移；空格+左键临时旋转视角
 orbit.mouseButtons={LEFT:null,MIDDLE:THREE.MOUSE.ROTATE,RIGHT:THREE.MOUSE.PAN};
-var tc=new THREE.TransformControls(camera,renderer.domElement); tc.setSize(1.05); scene.add(tc);
+var tc=new THREE.TransformControls(camera,renderer.domElement); tc.setSize(1.05); tc.setSpace('world'); scene.add(tc);
+/* v45：俯视 / 正对轴线的视角下，eye 的某个分量是 0±浮点误差；TransformControls 用「点积 < 0」决定要不要把箭头镜像，
+   几个 ulp 的误差就会让红色 X 或蓝色 Z 箭头翻成反方向（俯视时 X 朝左）。这里把接近 0 的分量归零，箭头始终指向 +X / +Y / +Z。 */
+(function(){
+  var gz=tc._gizmo, raw=gz&&gz.updateMatrixWorld?gz.updateMatrixWorld.bind(gz):null;
+  if(!raw)return;
+  gz.updateMatrixWorld=function(force){
+    var e=tc.eye;
+    if(e){ if(Math.abs(e.x)<0.06)e.x=0; if(Math.abs(e.y)<0.06)e.y=0; if(Math.abs(e.z)<0.06)e.z=0; }
+    raw(force);
+  };
+})();
 tc.addEventListener('dragging-changed',function(e){
   orbit.enabled=!e.value;
   if(!e.value&&selected){
@@ -2311,17 +2322,51 @@ function doArray(){
 }
 function toggleLock(o){o.locked=!o.locked;if(o.locked)tc.detach();else if(selection.length===1)tc.attach(o.mesh);if(selected===o)tc.enabled=!o.locked;renderProp();pushHistory();tip(o.locked?'已锁定：不可拖动':'已解锁');}
 function toggleVisible(o){o.visible=(o.visible===false);o.mesh.visible=o.visible;if(o.visible!==false)updateSelHighlight();renderProp();renderSceneTree();pushHistory();tip(o.visible===false?'已隐藏对象':'已显示对象');}
-function nudgeSelection(dx,dz){
-  if(!selection.length)return;
+/* v45：nudgeSelection(dx,dy,dz)：方向键按「画面方向」微调。dy≠0 时抬高/降低（平视视角的上下箭头）。
+   返回实际移动的对象数（全部锁定时为 0）。 */
+function nudgeSelection(dx,dy,dz){
+  if(!selection.length)return 0;
+  dy=dy||0;var moved=0;
   selection.forEach(function(o){
     if(o.locked)return;
-    o.x=+(o.x+dx).toFixed(3);o.z=+(o.z+dz).toFixed(3);
-    o.mesh.position.x=o.x;o.mesh.position.z=o.z;
-    if(o.shape==='wall')onWallMoved(o);else if(isOpen(o))autoSnapOpen(o,2.2);
+    if(!dx&&!dy&&!dz)return;
+    if(dx||dz){
+      o.x=+(o.x+dx).toFixed(3);o.z=+(o.z+dz).toFixed(3);
+      o.mesh.position.x=o.x;o.mesh.position.z=o.z;
+    }
+    if(dy){
+      if(o.mount){ // 嵌墙门窗：改离地高度并刷新墙洞
+        var s=Math.max(0,(o.mount.sill||0)+dy);o.mount.sill=+s.toFixed(3);o.mesh.position.y=o.mount.sill;
+        var host=objects.filter(function(x){return x.id===o.mount.wallId;})[0];if(host)refreshWallHoles(host);
+      }else{
+        o.mesh.position.y=+Math.max(0,(o.mesh.position.y||0)+dy).toFixed(3);
+      }
+    }
+    if(o.shape==='wall'){if(dx||dz)onWallMoved(o);}else if(isOpen(o)){if(dx||dz)autoSnapOpen(o,2.2);}
+    moved++;
   });
+  if(!moved)return 0;
   updateSelHighlight();
-  if(selection.length===1&&selected){if($('#pX'))$('#pX').value=selected.x;if($('#pZ'))$('#pZ').value=selected.z;}
+  if(selection.length===1&&selected){
+    if($('#pX'))$('#pX').value=selected.x;if($('#pZ'))$('#pZ').value=selected.z;
+    if($('#pY'))$('#pY').value=((selected.mesh&&selected.mesh.position.y)||0).toFixed(2);
+  }
   if(selected&&dimOn)drawDim(selected);pushHistorySoon();
+  return moved;
+}
+/* v45：把「屏幕上的上/下/左/右」换算成世界位移（步长 step 米）。
+   · 俯视 / 立体 / 任意旋转视角：贴地移动——右 = 相机右向量的水平分量，上 = 相机上向量的水平分量，
+     所以物件在屏幕上的移动方向与按下的箭头完全一致；
+   · 正 / 后 / 左 / 右视（相机接近平视，仰角 < 约 14°）：左右沿地面，上 / 下改为抬高 / 降低。 */
+function screenNudgeVec(hx,hy,step){
+  camera.updateMatrixWorld();
+  var right=new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld,0);
+  var up=new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld,1);
+  var rx=right.x,rz=right.z,rl=Math.sqrt(rx*rx+rz*rz)||1;rx/=rl;rz/=rl;
+  var ux=up.x,uz=up.z,ul=Math.sqrt(ux*ux+uz*uz);
+  if(ul<0.25)return {dx:+(hx*rx*step).toFixed(4),dy:+(-hy*step).toFixed(4),dz:+(hx*rz*step).toFixed(4),vertical:true};
+  ux/=ul;uz/=ul;
+  return {dx:+((hx*rx-hy*ux)*step).toFixed(4),dy:0,dz:+((hx*rz-hy*uz)*step).toFixed(4),vertical:false};
 }
 
 /* ============ 左侧面板 / 构件库 / 场景树 ============ */
@@ -3633,8 +3678,17 @@ document.addEventListener('keydown',function(e){
   if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&(e.key==='g'||e.key==='G')){$('#btnSnap').click();return;}
   if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&(e.key==='w'||e.key==='W')){setTool('translate');return;}
   if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&(e.key==='e'||e.key==='E')){setTool('rotate');return;}
+  /* v45：方向键 = 屏幕方向（箭头朝哪就往哪移）；Shift ×10；平视视角时上/下为抬高/降低 */
   var NV={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
-  if(NV&&selection.length){e.preventDefault();nudgeSelection(+(NV[0]*snapStep).toFixed(3),+(NV[1]*snapStep).toFixed(3));tip('已按 '+snapStep+' m 微调（方向键可连续）',1200);}
+  if(NV&&selection.length&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
+    e.preventDefault();
+    var step=e.shiftKey?+(snapStep*10).toFixed(3):snapStep;
+    var sv=screenNudgeVec(NV[0],NV[1],step);
+    if(nudgeSelection(sv.dx,sv.dy,sv.dz)){
+      var msg=sv.vertical?((sv.dy>0?'已抬高 ':'已降低 ')+step+' m'):('已沿画面方向微调 '+step+' m');
+      tip(msg+'（方向键可连续，Shift ×10）',1200);
+    }else tip('选中对象已锁定，无法微调',1200);
+  }
 });
 document.addEventListener('keyup',function(e){
   if(e.code==='Space'&&spaceDown){spaceDown=false;orbit.mouseButtons.LEFT=null;renderer.domElement.style.cursor='';}
@@ -3662,7 +3716,7 @@ function loop(){requestAnimationFrame(loop);
 renderLib();renderObjList();renderProp();updateStats();renderSceneTree();renderList();
 camera.position.set(22,20,26);orbit.target.set(0,0,0);orbit.update();resize();loop();
 try{var s=localStorage.getItem('layout_autosave_v4');if(s)loadData(JSON.parse(s));}catch(e){}
-window.__layoutInfo=function(){return objects.map(function(o){var b=null;try{b=objectBox(o);}catch(e){}var s=b?b.getSize(new THREE.Vector3()):null;return {name:o.name,shape:o.shape,g:o.g,w:o.w,d:o.d,h:o.h,bw:s?+s.x.toFixed(2):0,bd:s?+s.z.toFixed(2):0,bh:s?+s.y.toFixed(2):0,y:+((o.mesh&&o.mesh.position.y)||0).toFixed(2)};});};
+window.__layoutInfo=function(){return objects.map(function(o){var b=null;try{b=objectBox(o);}catch(e){}var s=b?b.getSize(new THREE.Vector3()):null;return {name:o.name,shape:o.shape,g:o.g,x:+o.x.toFixed(3),z:+o.z.toFixed(3),w:o.w,d:o.d,h:o.h,bw:s?+s.x.toFixed(2):0,bd:s?+s.z.toFixed(2):0,bh:s?+s.y.toFixed(2):0,y:+((o.mesh&&o.mesh.position.y)||0).toFixed(2)};});};
 })();
 </script>
 </body>
