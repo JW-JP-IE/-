@@ -293,18 +293,54 @@ header .ico{ font-size:13px; }
 .obj-item . Lock{ opacity:.55; }
 /* 统计卡强调 */
 .statcard b{ font-size:20px; }
+/* v48 右侧「存档」：本机保存记录，可直接打开 */
+.rbody#rSave{ background:#f4f6f9; }
+.rbody#rSave .rhead{ background:#fff; }
+.sv-tip{ font-size:10px; color:#9aa6b2; line-height:1.6; padding:9px 12px 0; }
+.sv-inrow{ display:flex; gap:6px; padding:8px 10px 9px; }
+.sv-inrow input{ flex:1; min-width:0; border:1px solid #dce3ea; border-radius:7px; padding:7px 9px; font-size:12px; color:#334454; background:#fff; }
+.sv-inrow input:focus{ outline:none; border-color:#7fa5c4; box-shadow:0 0 0 3px #7fa5c422; }
+.sv-inrow button{ flex:none; border:none; border-radius:7px; padding:0 12px; height:32px; background:var(--accent); color:#fff; font-size:12px; font-weight:700; cursor:pointer; }
+.sv-inrow button:hover{ filter:brightness(.95); }
+.sv-item{ border:1px solid #e4eaef; border-radius:10px; padding:8px 9px 8px; margin:0 10px 7px; background:#fff; box-shadow:0 1px 2px #1b273308; cursor:pointer; transition:border-color .15s,box-shadow .15s; }
+.sv-item:hover{ border-color:#c9d7e4; box-shadow:0 2px 6px #1b273314; }
+.sv-item.on{ border-color:#f0b48e; background:#fffaf6; }
+.sv-item .sv-t{ display:flex; align-items:center; gap:6px; }
+.sv-item .sv-ic{ width:20px; height:20px; border-radius:6px; flex:none; background:#eaf2f8; color:#3f7fae; font-size:11px; display:flex; align-items:center; justify-content:center; }
+.sv-item.on .sv-ic{ background:#fdece1; color:#c2591c; }
+.sv-item .sv-name{ flex:1; min-width:0; font-size:12px; font-weight:700; color:#2b3b4b; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.sv-item .sv-cur{ flex:none; font-size:9px; font-weight:700; color:#c2591c; background:#fdece1; border-radius:4px; padding:1px 4px; }
+.sv-item .sv-meta{ font-size:10px; color:#6f7f8f; margin:5px 0 0 26px; line-height:1.55; }
+.sv-item .sv-sub{ font-size:9.5px; color:#a3aebb; }
+.sv-item .sv-ops{ display:flex; gap:5px; margin:7px 0 0 26px; }
+.sv-item .sv-ops button{ height:24px; border-radius:5px; font-size:10.5px; cursor:pointer; border:1px solid #d5dde4; background:#f7f9fa; color:#45525f; padding:0 6px; white-space:nowrap; }
+.sv-item .sv-ops button:hover{ background:#eef3f7; }
+.sv-item .sv-ops .sv-open{ flex:1; background:#fff; border-color:#f0b48e; color:#c2591c; font-weight:700; }
+.sv-item .sv-ops .sv-open:hover{ background:#fff3ea; }
+.sv-item .sv-ops .sv-dl{ flex:none; }
+.sv-item .sv-ops .sv-del{ flex:none; }
+.sv-item .sv-ops .sv-del.arm{ padding:0 8px; background:#fbe9e6; color:#b4432f; border-color:#e8bdb6; font-weight:700; }
+.sv-empty{ margin:4px 10px 8px; padding:26px 14px; border:1px dashed #d3dde6; border-radius:10px; text-align:center; color:#9aa6b2; font-size:11.5px; line-height:1.85; background:#fafbfd; }
+.sv-empty .ic{ font-size:24px; display:block; opacity:.55; margin-bottom:6px; }
+.sv-io{ display:flex; gap:6px; padding:4px 10px 2px; }
+.sv-io button{ flex:1; height:28px; border:1px solid #d5dde4; background:#fff; border-radius:6px; font-size:10.5px; color:#4a5a6a; cursor:pointer; }
+.sv-io button:hover{ background:#eef3f7; }
+.sv-quota{ padding:7px 12px 12px; font-size:9.5px; color:#a3adb8; line-height:1.6; }
+.sv-quota b{ color:#5d6b7a; }
+.sv-badge{ font-style:normal; font-size:8.5px; font-weight:700; line-height:14px; padding:0 5px; border-radius:8px; background:#eef3f7; color:#6b7c8d; }
+.rtab.on .sv-badge{ background:#fdece1; color:#c2591c; }
 </style>
 </head>
 <body>
 <div id="app">
   <header>
     <div class="brand"><span class="mark"><i></i><i></i><i></i><i></i></span><span class="btxt">FACTORY LAYOUT<span class="sub">3D PLANNING STUDIO</span></span></div>
-    <div class="projchip"><span class="savedot"></span>项目：三维模拟布局图 <b id="verTag" style="color:#2f7fb8;font-weight:700;margin-left:4px">v47</b></div>
+    <div class="projchip" title="当前方案"><span class="savedot"></span>项目：<span id="projName" style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">三维模拟布局图</span> <b id="verTag" style="color:#2f7fb8;font-weight:700;margin-left:4px">v48</b></div>
     <div class="grow"></div>
     <button class="topbtn" id="btnImportModel">⬆ 导入模型</button>
     <button class="topbtn" id="btnImportDxf">⬒ 导入CAD</button>
     <button class="topbtn" id="btnClrDxf">清底图</button>
-    <button class="topbtn pri" id="btnSave">保存</button>
+    <button class="topbtn pri" id="btnSave" title="保存到本机「存档」，可在右侧直接打开">保存</button>
     <button class="topbtn" id="btnLoad">打开</button>
     <button class="topbtn" id="btnPng">导出图片</button>
     <button class="topbtn" id="btnClear">清空</button>
@@ -415,6 +451,7 @@ header .ico{ font-size:13px; }
         <span class="rtab on" data-t="attr">属性</span>
         <span class="rtab" data-t="scene">场景</span>
         <span class="rtab" data-t="list">清单</span>
+        <span class="rtab" data-t="save" id="rtabSave">存档<b class="sv-badge" id="svBadge" style="display:none">0</b></span>
       </div>
       <div class="rbody" id="rAttr">
         <div class="rhead"><div class="eyebrow">PROPERTIES</div><h2 id="propTitle">属性</h2></div>
@@ -429,6 +466,14 @@ header .ico{ font-size:13px; }
       <div class="rbody" id="rList" style="display:none">
         <div class="rhead"><div class="eyebrow">EQUIPMENT SCHEDULE</div><h2>面积与设备清单</h2></div>
         <div id="listBody"></div>
+      </div>
+      <div class="rbody" id="rSave" style="display:none">
+        <div class="rhead"><div class="eyebrow">SAVED SCENES</div><h2>保存记录</h2></div>
+        <div class="sv-tip">方案存在本机浏览器里，点「打开」直接恢复；换电脑用下方「导出 / 导入 JSON」。</div>
+        <div class="sv-inrow"><input type="text" id="svName" maxlength="40" placeholder="方案名称（留空自动命名）"><button id="svSaveNow" title="把当前场景保存为一条记录">保存当前</button></div>
+        <div id="svList"></div>
+        <div class="sv-io"><button id="svExport" title="把当前场景导出为 .json 文件">⤓ 导出 JSON</button><button id="svImport" title="从 .json 文件导入并存入记录">⤒ 导入 JSON</button></div>
+        <div class="sv-quota" id="svQuota"></div>
       </div>
       <div class="rfoot" id="rFoot">三维模拟布局图 · 单位 m</div>
       <div class="foldbtn" id="rFoldBtn">收起面板 ›</div>
@@ -520,7 +565,7 @@ header .ico{ font-size:13px; }
 <script>
 (function(){
 'use strict';
-window.__appVersion='v47';
+window.__appVersion='v48';
 var $=function(s){return document.querySelector(s)};
 var vp=$('#viewport');
 function toast(t,ms){var e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast._t);toast._t=setTimeout(function(){e.style.display='none';},ms||2200);}
@@ -2579,8 +2624,10 @@ function setRTab(t){
   $('#rAttr').style.display=t==='attr'?'block':'none';
   $('#rScene').style.display=t==='scene'?'block':'none';
   $('#rList').style.display=t==='list'?'block':'none';
+  if($('#rSave'))$('#rSave').style.display=t==='save'?'block':'none';
   if(t==='attr')renderProp();
   else if(t==='scene')renderSceneTree();
+  else if(t==='save')renderSaves();
   else renderList();
 }
 document.querySelectorAll('.rpanel .rtab').forEach(function(el){el.onclick=function(){setRTab(el.getAttribute('data-t'));};});
@@ -3698,13 +3745,115 @@ function serialize(){return JSON.stringify({v:4,name:'三维模拟布局图',obj
   return c;
 })},null,1);}
 function openModal(title,desc,text,ok){$('#mTitle').textContent=title;$('#mDesc').textContent=desc;$('#mText').value=text;$('#modal').style.display='flex';$('#mCancel').onclick=function(){$('#modal').style.display='none';};$('#mOk').onclick=function(){if(ok($('#mText').value)!==false)$('#modal').style.display='none';};}
+/* ============ v48 保存记录（右侧「存档」）：存本机、列表化、一键打开 ============ */
+var SAVES_KEY='layout_saves_v1', MAX_SAVES=20, saves=[], activeSaveId=null, svDelArm=null, svDelTimer=null;
+try{var _sv=JSON.parse(localStorage.getItem(SAVES_KEY)||'[]');if(Array.isArray(_sv))saves=_sv.filter(function(r){return r&&r.id&&typeof r.data==='string';});}catch(e){saves=[];}
+function svPersist(){try{localStorage.setItem(SAVES_KEY,JSON.stringify(saves));return true;}catch(e){return false;}}
+function svPad(x){return ('0'+x).slice(-2);}
+function svTime(t){
+  var d=new Date(t),n=new Date(),hm=svPad(d.getHours())+':'+svPad(d.getMinutes());
+  if(d.toDateString()===n.toDateString())return '今天 '+hm;
+  if(d.toDateString()===new Date(n.getTime()-86400000).toDateString())return '昨天 '+hm;
+  return (d.getFullYear()===n.getFullYear()?'':d.getFullYear()+'-')+svPad(d.getMonth()+1)+'-'+svPad(d.getDate())+' '+hm;
+}
+function svAutoName(){var d=new Date();return '布局方案 '+svPad(d.getMonth()+1)+'-'+svPad(d.getDate())+' '+svPad(d.getHours())+':'+svPad(d.getMinutes());}
+function svSizeKB(str){return Math.max(1,Math.round(str.length*2/1024));}
+function svSetProj(name){var el=$('#projName');if(el)el.textContent=name||'三维模拟布局图';}
+function svFind(id){var r=null;saves.forEach(function(x){if(x.id===id)r=x;});return r;}
+function saveRecord(name,opts){
+  opts=opts||{};
+  var s;try{s=serialize();}catch(e){toast('保存失败：'+e.message);return null;}
+  var sm=layoutSummary();
+  var nm=String(name||'').trim()||svAutoName();if(nm.length>40)nm=nm.slice(0,40);
+  var now=Date.now(),prev=saves.slice(),idx=-1;
+  saves.forEach(function(r,i){if(r.name===nm&&idx<0)idx=i;});
+  var rec={id:(idx>=0?saves[idx].id:'s'+now),name:nm,time:now,data:s,
+    stat:{n:sm.n,dev:sm.dev,devArea:+sm.devArea.toFixed(1),rate:+sm.rate.toFixed(1),plan:+sm.plan.toFixed(1)}};
+  if(idx>=0)saves.splice(idx,1);
+  saves.unshift(rec);
+  while(saves.length>MAX_SAVES)saves.pop();
+  if(!svPersist()){saves=prev;toast('本机存储空间不足：请删掉旧记录，或用「导出 JSON」存成文件',4200);return null;}
+  try{localStorage.setItem('layout_autosave_v4',s);}catch(e){}
+  activeSaveId=rec.id;svSetProj(nm);
+  if(!opts.silent)toast((idx>=0?'已更新「':'已保存「')+nm+'」 · 右侧「存档」可随时打开',2800);
+  renderSaves();
+  return rec;
+}
+function openRecord(id){
+  var rec=svFind(id);if(!rec)return;
+  var d;try{d=JSON.parse(rec.data);}catch(e){toast('这条记录已损坏，无法打开：'+e.message);return;}
+  // 当前场景与要打开的记录不同 → 先把当前场景存到「自动备份」，切换不丢改动
+  var backed=false,cur=null;
+  try{cur=serialize();}catch(e){}
+  if(cur&&objects.length&&cur!==rec.data){
+    var b=saveRecord('自动备份',{silent:true});
+    if(b){backed=true;rec=svFind(id)||rec;}
+  }
+  loadData(d);
+  try{localStorage.setItem('layout_autosave_v4',rec.data);}catch(e){}
+  activeSaveId=rec.id;svSetProj(rec.name);renderSaves();
+  toast('已打开：'+rec.name+(backed?'（切换前的场景已存入「自动备份」）':''),2800);
+}
+function svDelete(id){
+  saves=saves.filter(function(r){return r.id!==id;});
+  if(activeSaveId===id)activeSaveId=null;
+  svDelArm=null;clearTimeout(svDelTimer);svPersist();renderSaves();toast('已删除保存记录',1600);
+}
+function renderSaves(){
+  var box=$('#svList');if(!box)return;
+  var total=0;saves.forEach(function(r){total+=r.data.length;});
+  var bd=$('#svBadge');if(bd){bd.textContent=saves.length;bd.style.display=saves.length?'inline-block':'none';}
+  var q=$('#svQuota');if(q)q.innerHTML='本机已存 <b>'+saves.length+'</b> 条 · 约 '+Math.max(1,Math.round(total*2/1024))+' KB（浏览器上限约 5 MB，最多 '+MAX_SAVES+' 条）';
+  if(!saves.length){box.innerHTML='<div class="sv-empty"><span class="ic">▤</span>还没有保存记录<br>点右上角「保存」或上方「保存当前」，<br>方案会存到这里，随时一键打开。</div>';return;}
+  box.innerHTML=saves.map(function(r){
+    var st=r.stat||{},on=r.id===activeSaveId,arm=svDelArm===r.id;
+    var meta=[(st.n||0)+' 个对象',(st.dev||0)+' 台设备'];
+    if(st.plan>0)meta.push('占地率 '+(st.rate||0).toFixed(1)+'%');
+    meta.push(svSizeKB(r.data)+' KB');
+    return '<div class="sv-item'+(on?' on':'')+'" data-id="'+esc(r.id)+'" title="点击直接打开">'+
+      '<div class="sv-t"><span class="sv-ic">'+(on?'▣':'▤')+'</span><span class="sv-name">'+esc(r.name)+'</span>'+(on?'<span class="sv-cur">当前</span>':'')+'</div>'+
+      '<div class="sv-meta">'+svTime(r.time)+'<br><span class="sv-sub">'+meta.join(' · ')+'</span></div>'+
+      '<div class="sv-ops"><button class="sv-open" data-act="open">打开</button><button class="sv-dl" data-act="dl" title="下载为 JSON 文件">⤓ 下载</button><button class="sv-del'+(arm?' arm':'')+'" data-act="del" title="删除这条记录">'+(arm?'确认删除？':'🗑 删除')+'</button></div>'+
+    '</div>';
+  }).join('');
+  box.querySelectorAll('.sv-item').forEach(function(el){
+    var id=el.getAttribute('data-id');
+    el.onclick=function(e){
+      var b=e.target&&e.target.closest?e.target.closest('button'):null;
+      if(!b){openRecord(id);return;}
+      var act=b.getAttribute('data-act');
+      if(act==='open'){openRecord(id);}
+      else if(act==='dl'){var rec=svFind(id);if(rec){dl(new Blob([rec.data],{type:'application/json'}),'布局方案-'+rec.name.replace(/[\\/:*?"<>|\s]+/g,'_')+'-'+stamp()+'.json');toast('已下载：'+rec.name,1800);}}
+      else if(act==='del'){
+        if(svDelArm===id){svDelete(id);}
+        else{svDelArm=id;renderSaves();clearTimeout(svDelTimer);svDelTimer=setTimeout(function(){if(svDelArm===id){svDelArm=null;renderSaves();}},2600);}
+      }
+    };
+  });
+}
 $('#btnSave').onclick=function(){
-  var s=serialize();try{localStorage.setItem('layout_autosave_v4',s);}catch(e){toast('本地自动保存失败（模型太大），请用下载文件');}
-  openModal('保存方案','复制文本存记事本，或点“下载文件”存成 .json；下次“打开”即可恢复。',s,function(){return true;});
-  var foot=$('#modal .foot');if(!$('#mDown')){var b=document.createElement('button');b.id='mDown';b.textContent='下载文件';foot.insertBefore(b,$('#mCancel'));b.onclick=function(){dl(new Blob([s],{type:'application/json'}),'布局方案-'+stamp()+'.json');};}
+  var n=($('#svName')&&$('#svName').value||'').trim();
+  var rec=saveRecord(n);
+  if(!rec)return;
+  if(n&&$('#svName'))$('#svName').value='';
+  // 右侧面板收起时自动展开，停在「属性」不打断当前操作，保存记录在「存档」页签（徽标 +1）
+  if($('#rpanel')&&$('#rpanel').classList.contains('hidden'))toggleRPanel(true);
+  var tb=$('#rtabSave');
+  if(tb){tb.style.transition='none';tb.style.background='#fff3ea';setTimeout(function(){tb.style.transition='background .8s';tb.style.background='';},60);}
 };
+if($('#svSaveNow'))$('#svSaveNow').onclick=function(){var n=($('#svName').value||'').trim();var rec=saveRecord(n);if(rec)$('#svName').value='';};
+if($('#svName'))$('#svName').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();$('#svSaveNow').click();}});
+if($('#svExport'))$('#svExport').onclick=function(){var s=serialize();dl(new Blob([s],{type:'application/json'}),'布局方案-'+stamp()+'.json');toast('已导出 JSON 文件',1800);};
+if($('#svImport'))$('#svImport').onclick=function(){$('#fileIn').value='';$('#fileIn').click();};
 $('#btnLoad').onclick=function(){$('#fileIn').value='';$('#fileIn').click();};
-$('#fileIn').onchange=function(){var f=this.files[0];if(!f)return;var rd=new FileReader();rd.onload=function(){try{loadData(JSON.parse(rd.result));toast('方案已载入');}catch(e){alert('文件解析失败：'+e.message);}};rd.readAsText(f);};
+$('#fileIn').onchange=function(){var f=this.files[0];if(!f)return;var rd=new FileReader();rd.onload=function(){
+  var d;try{d=JSON.parse(rd.result);}catch(e){alert('文件解析失败：'+e.message);return;}
+  loadData(d);
+  try{localStorage.setItem('layout_autosave_v4',rd.result);}catch(e){}
+  var rec=saveRecord(('导入·'+f.name.replace(/\.json$/i,'')).slice(0,40),{silent:true});
+  toast('方案已载入'+(rec?'，并存入「存档」：'+rec.name:''),2600);
+};rd.readAsText(f);};
+window.__savesInfo=function(){return {count:saves.length,active:activeSaveId,list:saves.map(function(r){return {id:r.id,name:r.name,time:r.time,stat:r.stat,kb:svSizeKB(r.data)};})};};
 function loadData(data){
   var _wasLocked=histLock;histLock=true;
   objects.slice().forEach(function(o){scene.remove(o.mesh);disposeMesh(o.mesh);});objects=[];clearSelection();clearMeasure();clearDraw();clearArea();
@@ -3809,9 +3958,9 @@ function loop(){requestAnimationFrame(loop);
   if(sig!==_sig){_sig=sig;if(selected&&dimOn)drawDim(selected);updateCompass();if(measureTags.length)projectMeasureTags();if(measurePrevTag&&measurePrevTag._pos){var mv=measurePrevTag._pos.clone().project(camera),mr=renderer.domElement.getBoundingClientRect();measurePrevTag.style.left=((mv.x+1)/2*mr.width)+'px';measurePrevTag.style.top=((-mv.y+1)/2*mr.height)+'px';}if(areaTags.length)projectAreaTags();if(areaPrevTag&&areaPrevTag._pos)placeAreaTag(areaPrevTag,areaPrevTag._pos);}
   renderer.render(scene,camera);
 }
-renderLib();renderObjList();renderProp();updateStats();renderSceneTree();renderList();
+renderLib();renderObjList();renderProp();updateStats();renderSceneTree();renderList();renderSaves();
 camera.position.set(22,20,26);orbit.target.set(0,0,0);orbit.update();resize();loop();
-try{var s=localStorage.getItem('layout_autosave_v4');if(s)loadData(JSON.parse(s));}catch(e){}
+try{var s=localStorage.getItem('layout_autosave_v4');if(s){loadData(JSON.parse(s));saves.forEach(function(r){if(r.data===s){activeSaveId=r.id;svSetProj(r.name);}});renderSaves();}}catch(e){}
 window.__stretchInfo=function(){
   var rect=renderer.domElement.getBoundingClientRect();
   var hs=(stretchHandles.userData.handles||[]).map(function(h){var v=h.getWorldPosition(new THREE.Vector3()).project(camera);return{x:+(((v.x+1)/2)*rect.width+rect.left).toFixed(1),y:+(((-v.y+1)/2)*rect.height+rect.top).toFixed(1)};});
