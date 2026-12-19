@@ -335,7 +335,7 @@ header .ico{ font-size:13px; }
 <div id="app">
   <header>
     <div class="brand"><span class="mark"><i></i><i></i><i></i><i></i></span><span class="btxt">FACTORY LAYOUT<span class="sub">3D PLANNING STUDIO</span></span></div>
-    <div class="projchip" title="当前方案"><span class="savedot"></span>项目：<span id="projName" style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">三维模拟布局图</span> <b id="verTag" style="color:#2f7fb8;font-weight:700;margin-left:4px">v50</b></div>
+    <div class="projchip" title="当前方案"><span class="savedot"></span>项目：<span id="projName" style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">三维模拟布局图</span> <b id="verTag" style="color:#2f7fb8;font-weight:700;margin-left:4px">v51</b></div>
     <div class="grow"></div>
     <button class="topbtn" id="btnImportModel">⬆ 导入模型</button>
     <button class="topbtn" id="btnImportDxf">⬒ 导入CAD</button>
@@ -570,7 +570,7 @@ header .ico{ font-size:13px; }
 <script>
 (function(){
 'use strict';
-window.__appVersion='v50';
+window.__appVersion='v51';
 var $=function(s){return document.querySelector(s)};
 var vp=$('#viewport');
 function toast(t,ms){var e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast._t);toast._t=setTimeout(function(){e.style.display='none';},ms||2200);}
@@ -1799,18 +1799,30 @@ function updateSelHighlight(){
     if(parent)parent.add(label);
   });
 }
-function clearSelection(){selection=[];selected=null;tc.detach();clearDim();clearSelHighlight();applyLabelVisibility();renderProp();renderObjList();if(stretchMode)clearStretchHandles();}
+/* v51：拉伸提示统一根据「当前真实状态」刷新，杜绝“已选中墙却残留‘不是墙’提示”。
+   任何选中/取消/切换/进出拉伸模式都调用它，提示与画面始终一致。 */
+function refreshStretchTip(){
+  if(!stretchMode)return;
+  if(!selected||selection.length!==1){tip('端点拉伸：点选一面墙，再拖两端蓝色圆点改长度',2400);return;}
+  if(selected.shape==='wall'){
+    if(selected.locked)tip('这面墙已锁定：先在右侧属性面板点「解锁」再拉伸',3000);
+    else tip('已选中墙（'+selected.w.toFixed(2)+'m）：拖动两端蓝色圆点即可改长度',2200);
+  }else{
+    tip('「'+(selected.name||'该对象')+'」不是原生墙，拉伸只支持墙；请点选一面墙',2600);
+  }
+}
+function clearSelection(){selection=[];selected=null;tc.detach();clearDim();clearSelHighlight();applyLabelVisibility();renderProp();renderObjList();if(stretchMode){clearStretchHandles();refreshStretchTip();}}
 function selectOne(o){
   if(!o){clearSelection();return;}
   selection=[o];selected=o;tc.attach(o.mesh);tc.enabled=!o.locked;drawDim(o);refreshSelHighlight();applyLabelVisibility();renderProp();renderObjList();
-  if(stretchMode){tc.detach();if(o.shape==='wall'&&!o.locked)buildStretchHandles(o);else{clearStretchHandles();if(o.shape==='wall'&&o.locked)tip('这面墙已锁定：先在右侧属性面板点「解锁」再拉伸',3600);}}
+  if(stretchMode){tc.detach();if(o.shape==='wall'&&!o.locked)buildStretchHandles(o);else clearStretchHandles();refreshStretchTip();}
 }
 function selectMany(arr,additive){
   if(!additive){selection=arr.slice();}
   else{arr.forEach(function(o){if(selection.indexOf(o)<0)selection.push(o);});}
   if(selection.length===1){selected=selection[0];tc.attach(selected.mesh);tc.enabled=!selected.locked;drawDim(selected);}
   else{selected=null;tc.detach();clearDim();}
-  if(stretchMode){tc.detach();if(selected&&selected.shape==='wall'&&!selected.locked)buildStretchHandles(selected);else clearStretchHandles();}
+  if(stretchMode){tc.detach();if(selected&&selected.shape==='wall'&&!selected.locked)buildStretchHandles(selected);else clearStretchHandles();refreshStretchTip();}
   refreshSelHighlight();applyLabelVisibility();renderProp();renderObjList();
 }
 function syncFromMesh(){
@@ -3030,10 +3042,9 @@ function setTool(mode){
   tc.visible=(mode==='translate'||mode==='rotate');
   tc.enabled=(mode!=='stretch')&&!(selected&&selected.locked);
   if(tc.visible){tc.setMode(mode==='rotate'?'rotate':'translate');if(selected)tc.attach(selected.mesh);}else tc.detach();
-  var stretchTip='';
   if(stretchMode){
-    if(selected&&selected.shape==='wall'){buildStretchHandles(selected);if(selected.locked)stretchTip='这面墙已锁定：先在右侧属性面板点「解锁」再拉伸';}
-    else{clearStretchHandles();if(!selected)stretchTip='端点拉伸：请先点选一面墙，再拖两端蓝色圆点';else if(!selected.group)stretchTip='拉伸只对墙体有效：当前选中的不是墙，请点选一面墙';}
+    if(selected&&selected.shape==='wall'&&!selected.locked)buildStretchHandles(selected);
+    else clearStretchHandles();
   }
   else clearStretchHandles();
   orbit.enabled=true;
@@ -3044,7 +3055,7 @@ function setTool(mode){
     clearAreaDraft();
     tip('面积：依次点击地面/构件表面围出区域，双击 / Enter / 右键闭合；Esc 退出（已量面积保留）',4200);
   } else clearAreaPreview();
-  if(stretchMode)tip(stretchTip||'端点拉伸：点选一面墙，拖动两端的蓝色圆点即可改长度',stretchTip?4200:3500);
+  if(stretchMode)refreshStretchTip();
 }
 $('#btnMove').onclick=function(){setTool('translate');};
 $('#btnRotate').onclick=function(){setTool('rotate');};
@@ -4061,6 +4072,11 @@ try{
 }catch(e){if(location.hash.indexOf('#scene=')===0)toast('分享链接无效或已损坏',3200);}
 
 /* v50：点选诊断——传屏幕坐标，返回射线命中的所有对象名 + 最终选中者，用于排查“点不到墙” */
+/* v50：拉伸状态诊断——读 selected/selection 与提示条真实内容 */
+window.__selDbg=function(){
+  var bar=$('#tipbar');
+  return {stretchMode:stretchMode,selected:selected?{id:selected.id,name:selected.name,shape:selected.shape,locked:!!selected.locked,group:!!selected.group}:null,selCount:selection.length,selection:selection.map(function(o){return {id:o.id,name:o.name,shape:o.shape};}),tipbar:bar?bar.textContent:null,tipVisible:bar?(bar.style.display!=='none'):false,handles:(stretchHandles.userData.handles||[]).length};
+};
 window.__pickDbg=function(clientX,clientY){
   var r=renderer.domElement.getBoundingClientRect();
   mouse.x=((clientX-r.left)/r.width)*2-1;mouse.y=-((clientY-r.top)/r.height)*2+1;
