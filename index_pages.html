@@ -335,7 +335,7 @@ header .ico{ font-size:13px; }
 <div id="app">
   <header>
     <div class="brand"><span class="mark"><i></i><i></i><i></i><i></i></span><span class="btxt">FACTORY LAYOUT<span class="sub">3D PLANNING STUDIO</span></span></div>
-    <div class="projchip" title="当前方案"><span class="savedot"></span>项目：<span id="projName" style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">三维模拟布局图</span> <b id="verTag" style="color:#2f7fb8;font-weight:700;margin-left:4px">v51</b></div>
+    <div class="projchip" title="当前方案"><span class="savedot"></span>项目：<span id="projName" style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">三维模拟布局图</span> <b id="verTag" style="color:#2f7fb8;font-weight:700;margin-left:4px">v52</b></div>
     <div class="grow"></div>
     <button class="topbtn" id="btnImportModel">⬆ 导入模型</button>
     <button class="topbtn" id="btnImportDxf">⬒ 导入CAD</button>
@@ -570,7 +570,7 @@ header .ico{ font-size:13px; }
 <script>
 (function(){
 'use strict';
-window.__appVersion='v51';
+window.__appVersion='v52';
 var $=function(s){return document.querySelector(s)};
 var vp=$('#viewport');
 function toast(t,ms){var e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast._t);toast._t=setTimeout(function(){e.style.display='none';},ms||2200);}
@@ -1309,6 +1309,8 @@ var tc=new THREE.TransformControls(camera,renderer.domElement); tc.setSize(1.05)
 })();
 tc.addEventListener('dragging-changed',function(e){
   orbit.enabled=!e.value;
+  // v52：新一次拖动开始，清除上次"已脱离"标记，允许重新吸附到墙
+  if(e.value&&selected&&isOpen(selected))selected._dragDetached=false;
   if(!e.value&&selected){
     if(isOpen(selected)){if(!autoSnapOpen(selected,3.5))onWindowMoved(selected);}
     syncFromMesh();
@@ -1635,6 +1637,7 @@ function mountWindow(win,wall,keepSill){
   var sill=keepSill&&win.mount?win.mount.sill:defSill;
   if(sill+win.h>wall.h-0.05)sill=Math.max(0,wall.h-win.h-0.05);
   win.mount={wallId:wall.id,u:+u.toFixed(3),sill:+sill.toFixed(2)};
+  win._dragDetached=false;
   // 贴到墙面上：沿墙长 u*w，法线方向贴墙，朝向随墙
   var ry=wall.ry||0,uLen=u*wall.w;
   win.x=+(wall.x+uLen*Math.cos(ry)).toFixed(2);
@@ -1658,6 +1661,7 @@ function embedInto(win,wall,u,sill){
   var s=(sill===undefined||sill===null)?defSill:sill;
   if(s+win.h>wall.h-0.05)s=Math.max(0,wall.h-win.h-0.05);
   win.mount={wallId:wallId,u:+u.toFixed(3),sill:+s.toFixed(2)};
+  win._dragDetached=false;
   var ry=wall.ry||0,uLen=u*wall.w;
   win.x=+(wall.x+uLen*Math.cos(ry)).toFixed(2);
   win.z=+(wall.z+uLen*Math.sin(ry)).toFixed(2);
@@ -1684,7 +1688,11 @@ function addOpeningOnWall(wall,shape,u){
 function unmountWindow(win){
   if(!win.mount)return;
   var wall=objects.filter(function(o){return o.id===win.mount.wallId;})[0];
-  win.mount=null;win.mesh.position.y=0;win._holeDirty=false;rebuildMesh(win);
+  win.mount=null;
+  // v52：用 mesh 当前位置作为脱离落点，避免门瞬移回墙中心；
+  // 不重建 mesh（门外形不依赖 mount），否则拖动中 TransformControls 会被 detach、拖动中断。
+  if(win.mesh){win.x=+win.mesh.position.x.toFixed(2);win.z=+win.mesh.position.z.toFixed(2);win.mesh.position.y=0;}
+  win._holeDirty=false;win._dragDetached=true;
   if(wall)refreshWallHoles(wall);
   drawDim(win);renderProp();tip('已脱离墙体');
 }
@@ -1730,6 +1738,8 @@ function onWindowMoved(win){
 // 拖动门窗时实时吸附到最近墙面：未挂载则自动挂载，已挂载则继续沿墙对齐
 function autoSnapOpen(o,maxDist){
   if(!isOpen(o)||o.locked)return false;
+  // v52：本次拖动中用户已主动把门窗移离墙体——尊重意图，松手时不再抓回墙面
+  if(o._dragDetached)return false;
   if(!o.mount){
     var near=nearestWall(o.mesh.position.x,o.mesh.position.z,maxDist===undefined?2.2:maxDist);
     if(!near)return false;
@@ -2448,7 +2458,7 @@ function nudgeSelection(dx,dy,dz){
         o.mesh.position.y=+Math.max(0,(o.mesh.position.y||0)+dy).toFixed(3);
       }
     }
-    if(o.shape==='wall'){if(dx||dz)onWallMoved(o);}else if(isOpen(o)){if(dx||dz)autoSnapOpen(o,2.2);}
+    if(o.shape==='wall'){if(dx||dz)onWallMoved(o);}else if(isOpen(o)){if(dx||dz){o._dragDetached=false;autoSnapOpen(o,2.2);}}
     moved++;
   });
   if(!moved)return 0;
@@ -4101,6 +4111,13 @@ window.__stretchInfo=function(){
   return {mode:stretchMode,handles:hs.length,hpos:hs,cam:camera.position.toArray().map(function(v){return +v.toFixed(2);}),dir:cd.toArray().map(function(v){return +v.toFixed(3);}),selected:selected?{name:selected.name,shape:selected.shape,w:selected.w,x:selected.x,z:selected.z,ry:selected.ry,locked:!!selected.locked}:null,dragging:!!stretchDrag,tcVisible:tc.visible,tcAxis:tc.axis||null};
 };
 window.__layoutInfo=function(){return objects.map(function(o){var b=null;try{b=objectBox(o);}catch(e){}var s=b?b.getSize(new THREE.Vector3()):null;return {name:o.name,shape:o.shape,g:o.g,x:+o.x.toFixed(3),z:+o.z.toFixed(3),w:o.w,d:o.d,h:o.h,unit:o.modelUnit||null,scale:o.modelScale||null,bw:s?+s.x.toFixed(2):0,bd:s?+s.z.toFixed(2):0,bh:s?+s.y.toFixed(2):0,y:+((o.mesh&&o.mesh.position.y)||0).toFixed(2)};});};
+/* v52 诊断：门嵌墙/脱离链路 + 墙洞数量 */
+window.__doorDbg=function(){
+  function wallSegs(w){return w&&w.mesh?w.mesh.children.filter(function(c){return c.isMesh&&!c.isSprite;}).length:-1;}
+  var walls=objects.filter(function(o){return o.shape==='wall'&&!o.group;});
+  var opens=objects.filter(function(o){return isOpen(o);}).map(function(o){return {name:o.name,shape:o.shape,mount:o.mount?JSON.parse(JSON.stringify(o.mount)):null,x:+o.x.toFixed(2),z:+o.z.toFixed(2),meshx:+(o.mesh?o.mesh.position.x:0).toFixed(2),meshz:+(o.mesh?o.mesh.position.z:0).toFixed(2)};});
+  return {walls:walls.map(function(w){return {id:w.id,name:w.name,segs:wallSegs(w),w:w.w,x:+w.x.toFixed(2),z:+w.z.toFixed(2),ry:+(w.ry||0).toFixed(2)};}),opens:opens};
+};
 })();
 </script>
 </body>
